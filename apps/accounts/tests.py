@@ -1,0 +1,52 @@
+"""
+Coverage for the Accounts app: Staff/Admin mode switching, the admin_required
+decorator, and Doctor CRUD permissions.
+
+Run with: python manage.py test apps.accounts
+"""
+from django.contrib.auth.models import User
+from django.test import TestCase
+from django.urls import reverse
+
+from .models import Doctor
+
+
+class ModeSwitchingTests(TestCase):
+    def test_default_is_staff_mode(self):
+        resp = self.client.get(reverse("core:dashboard"))
+        self.assertContains(resp, "DARK")  # sanity: page renders at all
+        # No admin-only links should appear for an anonymous session.
+        self.assertNotContains(resp, reverse("core:trash"))
+
+    def test_login_switches_to_admin_mode(self):
+        User.objects.create_superuser("admin", "admin@example.com", "password123")
+        self.client.login(username="admin", password="password123")
+        resp = self.client.get(reverse("core:dashboard"))
+        self.assertContains(resp, reverse("core:trash"))
+
+
+class AdminRequiredDecoratorTests(TestCase):
+    def setUp(self):
+        self.doctor = Doctor.objects.create(name="Dr. Test", min_age=0, max_age=17)
+
+    def test_staff_mode_redirected_away_from_doctor_list(self):
+        resp = self.client.get(reverse("accounts:doctor_list"))
+        self.assertEqual(resp.status_code, 302)
+
+    def test_admin_mode_can_access_doctor_list(self):
+        User.objects.create_superuser("admin", "admin@example.com", "password123")
+        self.client.login(username="admin", password="password123")
+        resp = self.client.get(reverse("accounts:doctor_list"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Dr. Test")
+
+
+class LastAdminProtectionTests(TestCase):
+    """Can't lock yourself out by deactivating the only active admin."""
+
+    def test_cannot_deactivate_last_active_admin(self):
+        admin = User.objects.create_superuser("solo", "solo@example.com", "password123")
+        self.client.login(username="solo", password="password123")
+        resp = self.client.post(reverse("accounts:user_toggle_active", args=[admin.pk]))
+        admin.refresh_from_db()
+        self.assertTrue(admin.is_active)  # unchanged

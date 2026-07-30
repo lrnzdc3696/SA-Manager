@@ -1,0 +1,13 @@
+Django>=5.0,<5.1
+djangorestframework>=3.15
+psycopg2-binary>=2.9      # PostgreSQL driver (production)
+python-decouple>=3.8      # .env / environment variable management
+weasyprint>=62.0          # HTML/CSS -> PDF (kept as an optional alt engine; see docs/SETUP.md)
+xhtml2pdf>=0.2.16          # primary PDF engine — pure Python, no system DLLs needed on Windows
+reportlab>=4.0              # used directly for X-ray overlay PDFs (pre-printed template paper)
+requests>=2.32            # Grok API calls
+django-cors-headers>=4.4  # in case other LAN tools need API access
+Pillow>=10.4               # image handling (if logos/signatures added later)
+cryptography>=42.0         # encrypts Grok API key at rest
+waitress>=3.0               # production WSGI server — pure Python, Windows-friendly (no nginx/gunicorn needed)
+whitenoise>=6.7              # serves static files directly in production, no separate web server needed

@@ -1,0 +1,54 @@
+{% load patient_extras %}
+<table class="data-table">
+  <thead>
+    <tr>
+      <th><a href="{{ sort_links.code.url }}" class="sort-link ajax-link">Code
+        {% if sort_links.code.arrow == "asc" %}{% include "partials/icon_sort_asc.html" %}
+        {% elif sort_links.code.arrow == "desc" %}{% include "partials/icon_sort_desc.html" %}
+        {% else %}{% include "partials/icon_sort_none.html" %}{% endif %}
+      </a></th>
+      <th><a href="{{ sort_links.name.url }}" class="sort-link ajax-link">Patient
+        {% if sort_links.name.arrow == "asc" %}{% include "partials/icon_sort_asc.html" %}
+        {% elif sort_links.name.arrow == "desc" %}{% include "partials/icon_sort_desc.html" %}
+        {% else %}{% include "partials/icon_sort_none.html" %}{% endif %}
+      </a></th>
+      <th><a href="{{ sort_links.case_number.url }}" class="sort-link ajax-link">Case No.
+        {% if sort_links.case_number.arrow == "asc" %}{% include "partials/icon_sort_asc.html" %}
+        {% elif sort_links.case_number.arrow == "desc" %}{% include "partials/icon_sort_desc.html" %}
+        {% else %}{% include "partials/icon_sort_none.html" %}{% endif %}
+      </a></th>
+      <th><a href="{{ sort_links.date_of_exam.url }}" class="sort-link ajax-link">Date of Exam
+        {% if sort_links.date_of_exam.arrow == "asc" %}{% include "partials/icon_sort_asc.html" %}
+        {% elif sort_links.date_of_exam.arrow == "desc" %}{% include "partials/icon_sort_desc.html" %}
+        {% else %}{% include "partials/icon_sort_none.html" %}{% endif %}
+      </a></th>
+      <th>Examination</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for xray in page_obj %}
+    <tr>
+      {% if xray.patient %}
+        <td>{{ xray.patient.code }}</td>
+        <td>{{ xray.patient.name }}</td>
+      {% else %}
+        <td class="muted">—</td>
+        <td>{{ xray.sname }} <span class="badge badge-warning">Unlinked</span></td>
+      {% endif %}
+      <td>{{ xray.case_number|default:"—" }}</td>
+      <td>{{ xray.date_of_exam|date:"M d, Y" }}</td>
+      <td>{{ xray.examination }}</td>
+      <td class="row-actions">
+        <a href="{% url 'xray:detail' xray.pk %}" title="View" class="icon-btn">{% include "partials/icon_eye.html" %}</a>
+        <a href="{% url 'xray:update' xray.pk %}" title="Edit / Link Patient" class="icon-btn">{% include "partials/icon_edit.html" %}</a>
+        <a href="{% url 'xray:reprint_overlay' xray.pk %}" title="Reprint overlay PDF" class="icon-btn">{% include "partials/icon_print.html" %}</a>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6" class="muted">No X-ray results found.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% render_pagination page_obj ajax=True %}

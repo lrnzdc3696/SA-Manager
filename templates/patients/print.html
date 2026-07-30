@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Patient {{ patient.code }} - Print</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 30px; color: #1c2430; }
+    h1 { border-bottom: 2px solid #2769c7; padding-bottom: 8px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    td { padding: 6px 4px; border-bottom: 1px solid #eee; }
+    td:first-child { font-weight: 600; width: 220px; }
+  </style>
+</head>
+<body onload="window.print()">
+  <h1>SA Systems — Patient Record</h1>
+  <table>
+    <tr><td>Code</td><td>{{ patient.code }}</td></tr>
+    <tr><td>Name</td><td>{{ patient.name }}</td></tr>
+    <tr><td>Birthday</td><td>{{ patient.birthday|date:"M d, Y"|default:"—" }}</td></tr>
+    <tr><td>Age</td><td>{{ patient.age|default:"—" }}</td></tr>
+    <tr><td>Sex</td><td>{{ patient.get_sex_display }}</td></tr>
+    <tr><td>Civil Status</td><td>{{ patient.get_civil_status_display|default:"—" }}</td></tr>
+    <tr><td>Address</td><td>{{ patient.address|default:"—" }}</td></tr>
+    <tr><td>Contact Number</td><td>{{ patient.contact_number|default:"—" }}</td></tr>
+    <tr><td>Date Registered</td><td>{{ patient.date_registered|date:"M d, Y" }}</td></tr>
+  </table>
+</body>
+</html>

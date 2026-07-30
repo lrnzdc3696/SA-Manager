@@ -1,0 +1,49 @@
+{% load patient_extras %}
+<table class="data-table">
+  <thead>
+    <tr>
+      <th><a href="{{ sort_links.code.url }}" class="sort-link ajax-link">Code
+        {% if sort_links.code.arrow == "asc" %}{% include "partials/icon_sort_asc.html" %}
+        {% elif sort_links.code.arrow == "desc" %}{% include "partials/icon_sort_desc.html" %}
+        {% else %}{% include "partials/icon_sort_none.html" %}{% endif %}
+      </a></th>
+      <th><a href="{{ sort_links.name.url }}" class="sort-link ajax-link">Patient
+        {% if sort_links.name.arrow == "asc" %}{% include "partials/icon_sort_asc.html" %}
+        {% elif sort_links.name.arrow == "desc" %}{% include "partials/icon_sort_desc.html" %}
+        {% else %}{% include "partials/icon_sort_none.html" %}{% endif %}
+      </a></th>
+      <th><a href="{{ sort_links.date_received.url }}" class="sort-link ajax-link">Date Received
+        {% if sort_links.date_received.arrow == "asc" %}{% include "partials/icon_sort_asc.html" %}
+        {% elif sort_links.date_received.arrow == "desc" %}{% include "partials/icon_sort_desc.html" %}
+        {% else %}{% include "partials/icon_sort_none.html" %}{% endif %}
+      </a></th>
+      <th>Requesting Physician</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for ua in page_obj %}
+    <tr>
+      {% if ua.patient %}
+        <td>{{ ua.patient.code }}</td>
+        <td>{{ ua.patient.name }}</td>
+      {% else %}
+        <td class="muted">—</td>
+        <td>{{ ua.name }} <span class="badge badge-warning">Unlinked</span></td>
+      {% endif %}
+      <td>{{ ua.date_received|date:"M d, Y" }}</td>
+      <td>{{ ua.requesting_physician.name|default:"—" }}</td>
+      <td class="row-actions">
+        <a href="{% url 'ua:detail' ua.pk %}" title="View" class="icon-btn">{% include "partials/icon_eye.html" %}</a>
+        <a href="{% url 'ua:update' ua.pk %}" title="Edit / Link Patient" class="icon-btn">{% include "partials/icon_edit.html" %}</a>
+        <a href="{% url 'ua:print' ua.pk %}" title="Print" class="icon-btn" target="_blank">{% include "partials/icon_print.html" %}</a>
+        <a href="{% url 'ua:download_pdf' ua.pk %}" title="Download PDF" class="icon-btn">{% include "partials/icon_file.html" %}</a>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="5" class="muted">No UA results found.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% render_pagination page_obj ajax=True %}

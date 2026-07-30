@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>
+    {% if xray.patient %}
+      {{ xray.patient.code }} <span class="sep">|</span> {{ xray.patient.name }}
+    {% else %}
+      {{ xray.sname }} <span class="badge badge-warning" style="vertical-align:middle;">Unlinked</span>
+    {% endif %}
+  </h1>
+  <div class="detail-actions">
+    <a href="{% url 'xray:update' xray.pk %}" class="btn-secondary">Edit</a>
+    <a href="{% url 'xray:reprint_overlay' xray.pk %}" class="btn-secondary">Reprint Overlay PDF</a>
+    <form method="post" action="{% url 'xray:delete' xray.pk %}" class="inline-form"
+          onsubmit="return confirm('Move this X-ray result to Trash?');">
+      {% csrf_token %}
+      <button type="submit" class="btn-secondary btn-danger-outline">Delete</button>
+    </form>
+  </div>
+</div>
+
+<div class="detail-grid">
+  <div><span class="muted">Name</span><div>{{ xray.sname }}</div></div>
+  <div><span class="muted">Age</span><div>{{ xray.age }}</div></div>
+  <div><span class="muted">Sex</span><div>{{ xray.get_sex_display }}</div></div>
+  <div><span class="muted">Case No.</span><div>{{ xray.case_number|default:"—" }}</div></div>
+  <div><span class="muted">Date of Exam</span><div>{{ xray.date_of_exam|date:"M d, Y" }}</div></div>
+  <div><span class="muted">Examination</span><div>{{ xray.examination }}</div></div>
+</div>
+
+<h2>Report</h2>
+<div class="detail-grid" style="grid-template-columns:1fr;">
+  <div>{{ xray.report|linebreaksbr }}</div>
+</div>
+
+{% if xray.impression %}
+<h2>Impression</h2>
+<div class="detail-grid" style="grid-template-columns:1fr;">
+  <div>{{ xray.impression|linebreaksbr }}</div>
+</div>
+{% endif %}
+{% endblock %}

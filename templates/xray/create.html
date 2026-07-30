@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>New X-ray Result(s)</h1>
+  <a href="{% url 'xray:reference' %}" class="btn-clear">Shortcuts &amp; Abbreviations</a>
+  <a href="{% url 'xray:list' %}" class="btn-clear">Back to X-Ray Results</a>
+</div>
+<div class="xray-layout">
+  <div class="xray-panel">
+    <div class="panel-header">
+      <span class="step-badge active" id="badge1">STEP 1</span>
+      <span class="panel-title">Raw Dictation Input</span>
+    </div>
+    <div class="input-label">Paste raw text (single or multiple patients)</div>
+    <textarea id="rawInput" class="mono-textarea" placeholder="Paste the full input here — header list on top, then report blocks below..."></textarea>
+    <div class="loading-bar" id="loadingBar">
+      <div class="spinner"></div>
+      <span>AI is parsing and correcting reports&hellip;</span>
+    </div>
+    <div class="notif" id="errorNotif"></div>
+    <div class="actions-row">
+      <button class="btn-primary" id="parseBtn" onclick="parseXray()">Parse &amp; Correct</button>
+      <select id="shortcutSelect" title="Insert a saved shortcut" style="max-width:220px;">
+        <option value="">Insert shortcut&hellip;</option>
+      </select>
+      <button class="btn-clear" onclick="clearAll()">Clear</button>
+    </div>
+  </div>
+
+  <div class="xray-panel">
+    <div class="panel-header">
+      <span class="step-badge" id="badge2">STEP 2</span>
+      <span class="panel-title">Review, Match Patient &amp; Generate</span>
+    </div>
+
+    <div id="emptyState" class="empty-state">
+      <div class="empty-state-icon">{% include "partials/icon_bone.html" %}</div>
+      <div class="empty-state-text">Parsed reports will appear here</div>
+      <div class="empty-state-hint">&larr; Paste input and click Parse &amp; Correct</div>
+    </div>
+
+    <div id="resultSection" style="display:none; flex-direction:column; gap:16px;">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span id="summaryBadge" class="summary-badge">0 patients</span>
+        <button class="btn-primary" onclick="generateAndSave()" id="generateBtn">Generate Overlay PDF &amp; Save</button>
+      </div>
+      <div class="tabs-bar" id="tabsBar"></div>
+      <div id="patientPanels"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let allPatients = [];
+
+// Load saved shortcuts into the "Insert shortcut..." dropdown
+(async function loadShortcuts() {
+  try {
+    const resp = await fetch("{% url 'xray:shortcuts_api' %}");
+    const data = await resp.json();
+    const select = document.getElementById("shortcutSelect");
+    data.shortcuts.forEach(s => {
+      const opt = document.createElement("option");
+      opt.value = s.output_text;
+      opt.textContent = s.label;
+      select.appendChild(opt);
+    });
+    select.addEventListener("change", () => {
+      if (!select.value) return;
+      const textarea = document.getElementById("rawInput");
+      const insertion = (textarea.value.trim() ? "\n" : "") + select.value;
+      textarea.value += insertion;
+      select.value = "";
+      textarea.focus();
+    });
+  } catch (e) { /* non-critical — dropdown just stays empty */ }
+})();
+
+function clearAll() {
+  document.getElementById("rawInput").value = "";
+  document.getElementById("emptyState").style.display = "flex";
+  document.getElementById("resultSection").style.display = "none";
+  document.getElementById("badge1").className = "step-badge active";
+  document.getElementById("badge2").className = "step-badge";
+  showError(""); allPatients = [];
+}
+
+function showError(msg) {
+  const el = document.getElementById("errorNotif");
+  if (!msg) { el.className = "notif"; el.textContent = ""; return; }
+  el.textContent = msg; el.className = "notif error show";
+}
+
+async function parseXray() {
+  const text = document.getElementById("rawInput").value.trim();
+  if (!text) { showError("Please paste the raw dictation text first."); return; }
+  const btn = document.getElementById("parseBtn");
+  btn.disabled = true;
+  document.getElementById("loadingBar").classList.add("show");
+  showError("");
+  try {
+    const res = await fetch("{% url 'xray:parse' %}", {
+      method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
+      body: JSON.stringify({ text })
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error);
+    allPatients = data.data.map(p => ({ ...p, patient_id: null, patient_label: "" }));
+    renderAll();
+    document.getElementById("emptyState").style.display = "none";
+    document.getElementById("resultSection").style.display = "flex";
+    document.getElementById("badge1").className = "step-badge done";
+    document.getElementById("badge2").className = "step-badge active";
+  } catch (err) {
+    showError("Failed to parse: " + err.message);
+  } finally {
+    btn.disabled = false;
+    document.getElementById("loadingBar").classList.remove("show");
+  }
+}
+
+function renderAll() {
+  const tabsBar = document.getElementById("tabsBar");
+  const panels = document.getElementById("patientPanels");
+  document.getElementById("summaryBadge").textContent = `${allPatients.length} patient${allPatients.length !== 1 ? "s" : ""}`;
+  tabsBar.innerHTML = ""; panels.innerHTML = "";
+  allPatients.forEach((p, i) => {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = "tab-btn" + (i === 0 ? " active" : "");
+    tab.textContent = `${p.case_no || i + 1} · ${(p.name || "Patient").split(",")[0]}`;
+    tab.onclick = () => switchTab(i);
+    tabsBar.appendChild(tab);
+
+    const panel = document.createElement("div");
+    panel.className = "patient-panel" + (i === 0 ? " active" : "");
+    panel.id = `panel_${i}`;
+    panel.innerHTML = buildPatientHTML(p, i);
+    panels.appendChild(panel);
+  });
+  allPatients.forEach((p, i) => { autoMatchPatient(i); wireCardEvents(i); });
+}
+
+function esc(s) { return (s || "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+function buildPatientHTML(p, i) {
+  const impression = (p.impression || "").trim();
+  const reportHTML = (p.report || "").trim().split("\n").filter(l => l.trim()).map(l => `<div>&bull; ${esc(l.trim())}</div>`).join("");
+  const impressionHTML = impression.split("\n").filter(l => l.trim()).map(l => `<div>&bull; ${esc(l.trim())}</div>`).join("");
+  return `
+    <div class="output-card">
+      <div class="output-card-header">
+        <span>${esc(p.name)}</span>
+        <button type="button" class="header-btn" onclick="toggleEdit(${i})" id="editToggle_${i}">Edit</button>
+      </div>
+      <div class="output-card-body">
+        <div class="patient-match" id="patientMatch_${i}">
+          <label>Linked Patient *</label>
+          <input type="text" class="patient-match-input" id="patientSearch_${i}" placeholder="Search patient by name or code..." autocomplete="off">
+          <div class="autocomplete-list" id="patientSuggestions_${i}"></div>
+          <div class="patient-match-status" id="patientMatchStatus_${i}">No patient linked yet — search above.</div>
+        </div>
+
+        <div class="output-label">Case No. / Age &amp; Sex / Date</div>
+        <div class="output-value">${esc(p.case_no)||"—"} &nbsp;&middot;&nbsp; ${esc(p.age)||"—"} / ${esc(p.sex)||"—"} &nbsp;&middot;&nbsp; ${esc(p.date_of_exam)||"—"}</div>
+        <div class="output-label">Examination</div>
+        <div class="output-value">${esc(p.examination) || "—"}</div>
+        <div class="output-label">Report</div>
+        <div class="output-text">${reportHTML || "—"}</div>
+        ${impression ? `<div class="output-label">Impression</div><div class="output-impression">${impressionHTML}</div>` : ""}
+      </div>
+      <div id="editForm_${i}" class="edit-form-panel">
+        <div class="field-grid">
+          <div class="form-row"><label>Name</label><input id="e_name_${i}" value="${esc(p.name)}"></div>
+          <div class="form-row"><label>Case No.</label><input id="e_case_${i}" value="${esc(p.case_no)}"></div>
+          <div class="form-row"><label>Age</label><input id="e_age_${i}" value="${esc(p.age)}"></div>
+          <div class="form-row"><label>Sex</label><input id="e_sex_${i}" value="${esc(p.sex)}"></div>
+          <div class="form-row"><label>Date of Exam</label><input id="e_date_${i}" value="${esc(p.date_of_exam)}"></div>
+          <div class="form-row"><label>Examination</label><input id="e_exam_${i}" value="${esc(p.examination)}"></div>
+          <div class="form-row full"><label>Report (one finding per line)</label><textarea class="field-ta" id="e_report_${i}">${esc(p.report)}</textarea></div>
+          <div class="form-row full"><label>Impression (one per line)</label><textarea class="field-ta" id="e_impression_${i}">${esc(p.impression)}</textarea></div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn-primary" onclick="applyEdit(${i})">Apply</button>
+          <button type="button" class="btn-clear" onclick="toggleEdit(${i})">Cancel</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function switchTab(i) {
+  document.querySelectorAll(".tab-btn").forEach((t, idx) => t.classList.toggle("active", idx === i));
+  document.querySelectorAll(".patient-panel").forEach((p, idx) => p.classList.toggle("active", idx === i));
+}
+
+function toggleEdit(i) {
+  const form = document.getElementById(`editForm_${i}`);
+  form.classList.toggle("visible");
+}
+
+function applyEdit(i) {
+  allPatients[i].name = document.getElementById(`e_name_${i}`).value;
+  allPatients[i].case_no = document.getElementById(`e_case_${i}`).value;
+  allPatients[i].age = document.getElementById(`e_age_${i}`).value;
+  allPatients[i].sex = document.getElementById(`e_sex_${i}`).value;
+  allPatients[i].date_of_exam = document.getElementById(`e_date_${i}`).value;
+  allPatients[i].examination = document.getElementById(`e_exam_${i}`).value;
+  allPatients[i].report = document.getElementById(`e_report_${i}`).value;
+  allPatients[i].impression = document.getElementById(`e_impression_${i}`).value;
+  const wasActive = document.getElementById(`panel_${i}`).classList.contains("active");
+  document.getElementById(`panel_${i}`).innerHTML = buildPatientHTML(allPatients[i], i);
+  if (wasActive) document.getElementById(`panel_${i}`).classList.add("active");
+  document.querySelectorAll(".tab-btn")[i].textContent = `${allPatients[i].case_no || i + 1} · ${(allPatients[i].name || "Patient").split(",")[0]}`;
+  restoreMatchDisplay(i);
+  wireCardEvents(i);
+  showToast("Changes applied for " + allPatients[i].name);
+}
+
+function restoreMatchDisplay(i) {
+  if (allPatients[i].patient_id) {
+    document.getElementById(`patientMatchStatus_${i}`).textContent = `Linked to: ${allPatients[i].patient_label}`;
+    document.getElementById(`patientMatchStatus_${i}`).classList.add("linked");
+    document.getElementById(`patientSearch_${i}`).value = allPatients[i].patient_label;
+  }
+}
+
+function wireCardEvents(i) {
+  const input = document.getElementById(`patientSearch_${i}`);
+  const suggestions = document.getElementById(`patientSuggestions_${i}`);
+  restoreMatchDisplay(i);
+
+  let debounce;
+  input.addEventListener("input", () => {
+    clearTimeout(debounce);
+    const q = input.value.trim();
+    if (q.length < 1) { suggestions.innerHTML = ""; return; }
+    debounce = setTimeout(async () => {
+      const resp = await fetch(`/api/patients/autocomplete/?q=${encodeURIComponent(q)}`);
+      const data = await resp.json();
+      suggestions.innerHTML = "";
+      data.results.forEach(pt => {
+        const item = document.createElement("div");
+        item.className = "autocomplete-item";
+        item.textContent = `${pt.code} — ${pt.name}`;
+        item.addEventListener("click", () => {
+          allPatients[i].patient_id = pt.id;
+          allPatients[i].patient_label = `${pt.code} - ${pt.name}`;
+          input.value = allPatients[i].patient_label;
+          suggestions.innerHTML = "";
+          const status = document.getElementById(`patientMatchStatus_${i}`);
+          status.textContent = `Linked to: ${allPatients[i].patient_label}`;
+          status.classList.add("linked");
+        });
+        suggestions.appendChild(item);
+      });
+    }, 250);
+  });
+}
+
+async function autoMatchPatient(i) {
+  const p = allPatients[i];
+  const lastName = (p.name || "").split(",")[0].trim();
+  if (!lastName) return;
+  try {
+    const resp = await fetch(`/api/patients/autocomplete/?q=${encodeURIComponent(lastName)}`);
+    const data = await resp.json();
+    if (data.results && data.results.length > 0) {
+      const top = data.results[0];
+      allPatients[i].patient_id = top.id;
+      allPatients[i].patient_label = `${top.code} - ${top.name}`;
+      const input = document.getElementById(`patientSearch_${i}`);
+      const status = document.getElementById(`patientMatchStatus_${i}`);
+      if (input) input.value = allPatients[i].patient_label;
+      if (status) { status.textContent = `Linked to: ${allPatients[i].patient_label} (auto-matched — verify this is correct)`; status.classList.add("linked"); }
+    }
+  } catch (e) { /* ignore — staff can still search manually */ }
+}
+
+async function generateAndSave() {
+  if (!allPatients.length) return;
+  const unlinked = allPatients.filter(p => !p.patient_id);
+  if (unlinked.length) {
+    // Not a blocker anymore — some patients genuinely aren't encoded yet.
+    // Those save with no patient link and show up under "Unlinked Results".
+    showToast(`${unlinked.length} patient(s) will be saved unlinked (no matching record found).`, "error");
+  }
+  const btn = document.getElementById("generateBtn");
+  btn.disabled = true; btn.textContent = "Generating…";
+  try {
+    const res = await fetch("{% url 'xray:save_and_generate' %}", {
+      method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
+      body: JSON.stringify({ patients: allPatients })
+    });
+    const contentType = res.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      const data = await res.json();
+      throw new Error(data.error || "Failed to save.");
+    }
+    const savedCount = res.headers.get("X-Saved-Count");
+    const unlinkedCount = res.headers.get("X-Unlinked-Count");
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    window.open(url, "_blank");
+    const a = document.createElement("a"); a.href = url; a.download = "overlay.pdf"; a.click();
+    let msg = `Saved ${savedCount || allPatients.length} X-ray result(s) and generated the overlay PDF.`;
+    if (unlinkedCount && parseInt(unlinkedCount, 10) > 0) {
+      msg += ` ${unlinkedCount} saved unlinked — link them from "Unlinked Results" once encoded.`;
+    }
+    showToast(msg);
+  } catch (err) {
+    showToast("Failed: " + err.message, "error");
+  } finally {
+    btn.disabled = false; btn.textContent = "Generate Overlay PDF & Save";
+  }
+}
+</script>
+{% endblock %}

@@ -216,3 +216,29 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Django Assets & Media
+/staticfiles/
+/static_root/
+/media/
+local_settings.py
+secrets.json
+
+# Environment Secrets
+.env.*
+!.env.example
+*.pem
+*.key
+
+# IDE Configs & Extensions
+.vscode/
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.code-workspace
+.idea/
+tempCodeRunnerFile.py
+
+# Modern Linter Caches
+.ruff_cache/

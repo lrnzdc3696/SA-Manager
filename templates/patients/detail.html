@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>{{ patient.code }} <span class="sep">|</span> {{ patient.name }}</h1>
+  <div class="detail-actions">
+    <button type="button" class="icon-btn copy-only" title="Copy (code, name, birthday)"
+            data-url="{% url 'patients:copy_info' patient.pk %}">{% include "partials/icon_copy.html" %}</button>
+    <button type="button" class="icon-btn copy-file-out" title="Copy &amp; File Out"
+            data-url="{% url 'patients:copy_and_file_out' patient.pk %}">{% include "partials/icon_folder_out.html" %}</button>
+    <a href="{% url 'patients:update' patient.pk %}" class="btn-secondary">Edit</a>
+    <a href="{% url 'patients:print' patient.pk %}" class="btn-secondary" target="_blank">Print</a>
+    <form method="post" action="{% url 'patients:delete' patient.pk %}" class="inline-form"
+          onsubmit="return confirm('Move {{ patient.name }} to Trash?');">
+      {% csrf_token %}
+      <button type="submit" class="btn-secondary btn-danger-outline">Delete</button>
+    </form>
+  </div>
+</div>
+
+<div class="detail-grid">
+  <div><span class="muted">Code</span><div>{{ patient.code }}</div></div>
+  <div><span class="muted">Name</span><div>{{ patient.name }}</div></div>
+  <div><span class="muted">Birthday</span><div>{{ patient.birthday|date:"M d, Y"|default:"—" }}</div></div>
+  <div><span class="muted">Age</span><div>{{ patient.age|default:"—" }}</div></div>
+  <div><span class="muted">Sex</span><div>{{ patient.get_sex_display|default:"—" }}</div></div>
+  <div><span class="muted">Civil Status</span><div>{{ patient.get_civil_status_display|default:"—" }}</div></div>
+  <div><span class="muted">Address</span><div>{{ patient.address|default:"—"|linebreaksbr }}</div></div>
+  <div><span class="muted">Contact Number</span><div>{{ patient.contact_number|default:"—" }}</div></div>
+  <div><span class="muted">Email</span><div>{{ patient.email_address|default:"—" }}</div></div>
+  <div><span class="muted">Occupation</span><div>{{ patient.occupation|default:"—" }}</div></div>
+  <div><span class="muted">Date Registered</span><div>{{ patient.date_registered|date:"M d, Y" }}</div></div>
+  <div><span class="muted">Date Updated</span><div>{{ patient.status_changed_at|date:"M d, Y" }}</div></div>
+  <div>
+    <span class="muted">File Status</span>
+    <div id="detail-status-cell">
+      {% if patient.file_status == "out" %}
+        <span class="badge badge-danger">File Out</span>
+      {% elif patient.file_status == "missing" %}
+        <span class="badge badge-warning">Missing</span>
+      {% else %}
+        <span class="badge badge-ok">File In</span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="page-header" style="margin-top:32px;">
+  <h2 style="margin:0;">UA Results</h2>
+  <a href="{% url 'ua:create' %}?patient={{ patient.pk }}" class="btn-secondary">+ New UA Result</a>
+</div>
+{% if patient.ua_results.all %}
+<table class="data-table">
+  <thead><tr><th>Date Received</th><th>Requesting Physician</th><th>Actions</th></tr></thead>
+  <tbody>
+    {% for ua in patient.ua_results.all %}
+    <tr>
+      <td>{{ ua.date_received|date:"M d, Y" }}</td>
+      <td>{{ ua.requesting_physician.name|default:"—" }}</td>
+      <td class="row-actions">
+        <a href="{% url 'ua:detail' ua.pk %}" title="View" class="icon-btn">{% include "partials/icon_eye.html" %}</a>
+        <a href="{% url 'ua:print' ua.pk %}" title="Print" class="icon-btn" target="_blank">{% include "partials/icon_print.html" %}</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No UA results yet.</p>
+{% endif %}
+
+<div class="page-header" style="margin-top:32px;">
+  <h2 style="margin:0;">X-Ray Results</h2>
+  <a href="{% url 'xray:create' %}" class="btn-secondary">+ New X-ray Result(s)</a>
+</div>
+{% if patient.xray_results.all %}
+<table class="data-table">
+  <thead><tr><th>Date of Exam</th><th>Examination</th><th>Case No.</th><th>Actions</th></tr></thead>
+  <tbody>
+    {% for xray in patient.xray_results.all %}
+    <tr>
+      <td>{{ xray.date_of_exam|date:"M d, Y" }}</td>
+      <td>{{ xray.examination }}</td>
+      <td>{{ xray.case_number|default:"—" }}</td>
+      <td class="row-actions">
+        <a href="{% url 'xray:detail' xray.pk %}" title="View" class="icon-btn">{% include "partials/icon_eye.html" %}</a>
+        <a href="{% url 'xray:reprint_overlay' xray.pk %}" title="Reprint" class="icon-btn">{% include "partials/icon_print.html" %}</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No X-ray results yet.</p>
+{% endif %}
+
+<script>
+async function postJSON(url) {
+  const resp = await fetch(url, { method: "POST", headers: { "X-CSRFToken": getCsrfToken() } });
+  return resp.json();
+}
+
+document.querySelector(".copy-only")?.addEventListener("click", async function () {
+  const data = await postJSON(this.dataset.url);
+  if (data.ok) {
+    await navigator.clipboard.writeText(data.clipboard_text);
+    showToast("Copied to clipboard.");
+  }
+});
+
+document.querySelector(".copy-file-out")?.addEventListener("click", async function () {
+  const data = await postJSON(this.dataset.url);
+  if (data.ok) {
+    await navigator.clipboard.writeText(data.clipboard_text);
+    document.getElementById("detail-status-cell").innerHTML =
+      '<span class="badge badge-danger">' + data.file_status_label + '</span>';
+    showToast("Copied to clipboard and marked as filed out.");
+  }
+});
+</script>
+{% endblock %}

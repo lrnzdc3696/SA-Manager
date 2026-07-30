@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Admin Settings</h1>
+
+{% if form.errors %}
+<div class="alert alert-error">
+  Some fields need attention — see below. Nothing was saved.
+</div>
+{% endif %}
+
+<form method="post" class="form-card wide">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+
+  <h2>AI Parsing (Groq)</h2>
+  <div class="form-row">
+    <label for="{{ form.groq_api_key.id_for_label }}">
+      {{ form.groq_api_key.label }}
+      {% if has_key %}<span class="badge badge-ok">Key is set</span>{% else %}<span class="badge badge-danger">No key set</span>{% endif %}
+    </label>
+    {{ form.groq_api_key }}
+    {% if form.groq_api_key.errors %}<div class="field-error">{{ form.groq_api_key.errors|striptags }}</div>{% endif %}
+    <p class="muted" style="margin-top:4px;">{{ form.groq_api_key.help_text }}</p>
+  </div>
+  <div class="form-row">
+    <label for="{{ form.groq_model.id_for_label }}">Model</label>
+    {{ form.groq_model }}
+    {% if form.groq_model.errors %}<div class="field-error">{{ form.groq_model.errors|striptags }}</div>{% endif %}
+  </div>
+  <div class="form-row">
+    <label for="{{ form.grok_prompt.id_for_label }}">Parsing Prompt</label>
+    {{ form.grok_prompt }}
+    {% if form.grok_prompt.errors %}<div class="field-error">{{ form.grok_prompt.errors|striptags }}</div>{% endif %}
+  </div>
+
+  <h2>PDF Reports</h2>
+  <div class="form-row">
+    <label for="{{ form.pdf_root_folder.id_for_label }}">PDF Folder</label>
+    {{ form.pdf_root_folder }}
+    {% if form.pdf_root_folder.errors %}<div class="field-error">{{ form.pdf_root_folder.errors|striptags }}</div>{% endif %}
+  </div>
+
+  <h2>Clinic Letterhead</h2>
+  <div class="form-row">
+    <label for="{{ form.clinic_name.id_for_label }}">Clinic Name</label>{{ form.clinic_name }}
+    {% if form.clinic_name.errors %}<div class="field-error">{{ form.clinic_name.errors|striptags }}</div>{% endif %}
+  </div>
+  <div class="form-row">
+    <label for="{{ form.clinic_address.id_for_label }}">Address</label>{{ form.clinic_address }}
+    {% if form.clinic_address.errors %}<div class="field-error">{{ form.clinic_address.errors|striptags }}</div>{% endif %}
+  </div>
+  <div class="form-row">
+    <label for="{{ form.clinic_tel.id_for_label }}">Telephone</label>{{ form.clinic_tel }}
+    {% if form.clinic_tel.errors %}<div class="field-error">{{ form.clinic_tel.errors|striptags }}</div>{% endif %}
+  </div>
+  <div class="form-grid-2">
+    <div class="form-row">
+      <label for="{{ form.medtech_name.id_for_label }}">Medical Technologist</label>{{ form.medtech_name }}
+      {% if form.medtech_name.errors %}<div class="field-error">{{ form.medtech_name.errors|striptags }}</div>{% endif %}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.medtech_license_no.id_for_label }}">Lic. No.</label>{{ form.medtech_license_no }}
+      {% if form.medtech_license_no.errors %}<div class="field-error">{{ form.medtech_license_no.errors|striptags }}</div>{% endif %}
+    </div>
+  </div>
+  <div class="form-grid-2">
+    <div class="form-row">
+      <label for="{{ form.physician_name.id_for_label }}">Physician</label>{{ form.physician_name }}
+      {% if form.physician_name.errors %}<div class="field-error">{{ form.physician_name.errors|striptags }}</div>{% endif %}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.physician_license_no.id_for_label }}">Lic. No.</label>{{ form.physician_license_no }}
+      {% if form.physician_license_no.errors %}<div class="field-error">{{ form.physician_license_no.errors|striptags }}</div>{% endif %}
+    </div>
+  </div>
+
+  <h2>Requesting Physicians</h2>
+  <p class="muted">
+    These two act as the day-to-day override for whoever's currently on duty —
+    they win over the age-range table below when set.
+    <a href="{% url 'accounts:doctor_list' %}">Manage Doctors &rarr;</a>
+    &middot;
+    <a href="{% url 'accounts:user_list' %}">Manage Admin Users &rarr;</a>
+  </p>
+  <div class="form-grid-2">
+    <div class="form-row">
+      <label for="{{ form.current_pedia_doctor.id_for_label }}">Current Doctor for Pedia (age 17 &amp; below)</label>
+      {{ form.current_pedia_doctor }}
+      {% if form.current_pedia_doctor.errors %}<div class="field-error">{{ form.current_pedia_doctor.errors|striptags }}</div>{% endif %}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.current_adult_doctor.id_for_label }}">Current Doctor for Adult (age 18 &amp; up)</label>
+      {{ form.current_adult_doctor }}
+      {% if form.current_adult_doctor.errors %}<div class="field-error">{{ form.current_adult_doctor.errors|striptags }}</div>{% endif %}
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="btn-primary">Save Settings</button>
+  </div>
+</form>
+{% endblock %}

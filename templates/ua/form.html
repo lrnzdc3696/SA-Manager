@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{% if mode == "edit" %}Edit UA Result{% else %}New UA Result{% endif %}</h1>
+
+<form method="post" class="form-card wide" id="ua-form">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  {{ form.patient }}
+
+  <div class="form-row">
+    <label for="{{ form.patient_search.id_for_label }}">Patient *</label>
+    {{ form.patient_search }}
+    <div id="patient-suggestions" class="autocomplete-list"></div>
+    {% if form.patient.errors %}<div class="field-error">{{ form.patient.errors|striptags }}</div>{% endif %}
+  </div>
+
+  <div class="form-grid-3">
+    <div class="form-row">
+      <label for="{{ form.name.id_for_label }}">Name *</label>
+      {{ form.name }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.age.id_for_label }}">Age *</label>
+      {{ form.age }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.sex.id_for_label }}">Sex *</label>
+      {{ form.sex }}
+    </div>
+  </div>
+
+  <div class="form-grid-2">
+    <div class="form-row">
+      <label for="{{ form.requesting_physician.id_for_label }}">Requesting Physician</label>
+      {{ form.requesting_physician }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.date_received.id_for_label }}">Date Received *</label>
+      {{ form.date_received }}
+    </div>
+  </div>
+
+  <h2>Result Values</h2>
+  <div class="results-form-grid">
+    <div class="form-row"><label>Ph *</label>{{ form.ph }}</div>
+    <div class="form-row"><label>Red Blood Cells *</label>{{ form.red_blood_cells }}</div>
+    <div class="form-row"><label>Sugar *</label>{{ form.sugar }}</div>
+    <div class="form-row"><label>Mucous Thread *</label>{{ form.mucous_thread }}</div>
+    <div class="form-row"><label>Protein *</label>{{ form.protein }}</div>
+    <div class="form-row"><label>Epithelial Cells *</label>{{ form.epithelial_cells }}</div>
+    <div class="form-row"><label>Specific Gravity *</label>{{ form.specific_gravity }}</div>
+    <div class="form-row"><label>Bacteria *</label>{{ form.bacteria }}</div>
+    <div class="form-row"><label>Pus Cells *</label>{{ form.pus_cells }}</div>
+  </div>
+
+  <button type="button" id="toggle-optional" class="link-btn">Show additional findings (optional) &darr;</button>
+  <div id="optional-fields" class="more-fields">
+    <p class="muted">These appear below Bacteria on the printed report, only if filled in.</p>
+    <div class="results-form-grid">
+      {% for field in form %}
+        {% if field.name in optional_fields %}
+        <div class="form-row">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+        </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    <h4>Custom Parameters</h4>
+    <div id="custom-fields-rows"></div>
+    <button type="button" id="add-custom-field" class="link-btn">+ Add custom parameter</button>
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" name="action" value="save" class="btn-primary">
+      {% if mode == "edit" %}Save Changes{% else %}Create UA Result{% endif %}
+    </button>
+    {% if mode == "create" %}
+      <button type="submit" name="action" value="add_another" class="btn-secondary">Save &amp; Add Another</button>
+    {% endif %}
+    <a href="{% if ua %}{% url 'ua:detail' ua.pk %}{% else %}{% url 'ua:list' %}{% endif %}" class="btn-clear">Cancel</a>
+  </div>
+
+  <input type="hidden" name="custom_fields_json" id="custom-fields-json" value='{{ custom_fields_json|default:"{}" }}'>
+</form>
+
+<script>
+// --- Show/hide the optional-findings section ---
+const toggleOptional = document.getElementById("toggle-optional");
+const optionalFields = document.getElementById("optional-fields");
+toggleOptional.addEventListener("click", () => {
+  const isHidden = optionalFields.style.display === "none" || !optionalFields.style.display;
+  optionalFields.style.display = isHidden ? "block" : "none";
+  toggleOptional.textContent = isHidden ? "Hide additional findings ↑" : "Show additional findings (optional) ↓";
+});
+
+// --- Custom parameter rows (key/value), serialized into custom_fields_json on submit ---
+const customRows = document.getElementById("custom-fields-rows");
+const customFieldsJsonInput = document.getElementById("custom-fields-json");
+
+function addCustomRow(key = "", value = "") {
+  const row = document.createElement("div");
+  row.className = "custom-field-row";
+  row.innerHTML = `
+    <input type="text" class="custom-key" placeholder="Parameter name" value="${key}">
+    <input type="text" class="custom-value" placeholder="Value" value="${value}">
+    <button type="button" class="icon-btn danger remove-custom-row">&times;</button>
+  `;
+  row.querySelector(".remove-custom-row").addEventListener("click", () => row.remove());
+  customRows.appendChild(row);
+}
+document.getElementById("add-custom-field").addEventListener("click", () => addCustomRow());
+
+// Pre-populate existing custom fields when editing
+try {
+  const existing = JSON.parse(customFieldsJsonInput.value || "{}");
+  Object.entries(existing).forEach(([k, v]) => addCustomRow(k, v));
+} catch (e) { /* ignore malformed existing data */ }
+
+document.getElementById("ua-form").addEventListener("submit", () => {
+  const data = {};
+  customRows.querySelectorAll(".custom-field-row").forEach(row => {
+    const key = row.querySelector(".custom-key").value.trim();
+    const value = row.querySelector(".custom-value").value.trim();
+    if (key) data[key] = value;
+  });
+  customFieldsJsonInput.value = JSON.stringify(data);
+});
+
+// --- Patient autocomplete + autofill ---
+const patientSearch = document.getElementById("{{ form.patient_search.id_for_label }}");
+const patientHidden = document.getElementById("{{ form.patient.id_for_label }}");
+const suggestionsBox = document.getElementById("patient-suggestions");
+const nameField = document.getElementById("{{ form.name.id_for_label }}");
+const ageField = document.getElementById("{{ form.age.id_for_label }}");
+const sexField = document.getElementById("{{ form.sex.id_for_label }}");
+const doctorField = document.getElementById("{{ form.requesting_physician.id_for_label }}");
+
+let acDebounce;
+patientSearch.addEventListener("input", () => {
+  clearTimeout(acDebounce);
+  const q = patientSearch.value.trim();
+  if (q.length < 1) { suggestionsBox.innerHTML = ""; return; }
+  acDebounce = setTimeout(async () => {
+    const resp = await fetch(`/api/patients/autocomplete/?q=${encodeURIComponent(q)}`);
+    const data = await resp.json();
+    suggestionsBox.innerHTML = "";
+    data.results.forEach(p => {
+      const item = document.createElement("div");
+      item.className = "autocomplete-item";
+      item.textContent = `${p.code} — ${p.name}`;
+      item.addEventListener("click", () => {
+        patientHidden.value = p.id;
+        patientSearch.value = `${p.code} - ${p.name}`;
+        nameField.value = p.name;
+        if (p.age !== null) ageField.value = p.age;
+        if (p.sex) sexField.value = p.sex;
+        if (p.doctor_id) doctorField.value = p.doctor_id;
+        suggestionsBox.innerHTML = "";
+      });
+      suggestionsBox.appendChild(item);
+    });
+  }, 250);
+});
+
+document.addEventListener("click", (e) => {
+  if (!suggestionsBox.contains(e.target) && e.target !== patientSearch) {
+    suggestionsBox.innerHTML = "";
+  }
+});
+</script>
+{% endblock %}

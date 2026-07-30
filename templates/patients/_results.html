@@ -1,0 +1,65 @@
+{% load patient_extras %}
+{% if registered_today %}
+  <div class="alert alert-success">Showing patients registered today.</div>
+{% endif %}
+
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>
+        <a href="{{ sort_links.code.url }}" class="sort-link ajax-link">Code
+          {% if sort_links.code.arrow == "asc" %}{% include "partials/icon_sort_asc.html" %}
+          {% elif sort_links.code.arrow == "desc" %}{% include "partials/icon_sort_desc.html" %}
+          {% else %}{% include "partials/icon_sort_none.html" %}{% endif %}
+        </a>
+      </th>
+      <th>
+        <a href="{{ sort_links.name.url }}" class="sort-link ajax-link">Name
+          {% if sort_links.name.arrow == "asc" %}{% include "partials/icon_sort_asc.html" %}
+          {% elif sort_links.name.arrow == "desc" %}{% include "partials/icon_sort_desc.html" %}
+          {% else %}{% include "partials/icon_sort_none.html" %}{% endif %}
+        </a>
+      </th>
+      <th>
+        <a href="{{ sort_links.birthday.url }}" class="sort-link ajax-link">Birthday
+          {% if sort_links.birthday.arrow == "asc" %}{% include "partials/icon_sort_asc.html" %}
+          {% elif sort_links.birthday.arrow == "desc" %}{% include "partials/icon_sort_desc.html" %}
+          {% else %}{% include "partials/icon_sort_none.html" %}{% endif %}
+        </a>
+      </th>
+      <th>Status</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for patient in page_obj %}
+    <tr data-pk="{{ patient.pk }}">
+      <td>{{ patient.code|highlight:query }}</td>
+      <td>{{ patient.name|highlight:query }}</td>
+      <td>{{ patient.birthday|date:"M d, Y"|default:"—" }}</td>
+      <td class="status-cell">
+        {% if patient.file_status == "out" %}
+          <span class="badge badge-danger">File Out</span>
+        {% elif patient.file_status == "missing" %}
+          <span class="badge badge-warning">Missing</span>
+        {% else %}
+          <span class="badge badge-ok">File In</span>
+        {% endif %}
+      </td>
+      <td class="row-actions">
+        <a href="{% url 'patients:detail' patient.pk %}" title="View" class="icon-btn">{% include "partials/icon_eye.html" %}</a>
+        <button type="button" class="icon-btn copy-only" title="Copy (code, name, birthday)"
+                data-url="{% url 'patients:copy_info' patient.pk %}">{% include "partials/icon_copy.html" %}</button>
+        <button type="button" class="icon-btn copy-file-out" title="Copy &amp; File Out"
+                data-url="{% url 'patients:copy_and_file_out' patient.pk %}">{% include "partials/icon_folder_out.html" %}</button>
+        <a href="{% url 'ua:create' %}?patient={{ patient.pk }}" title="Generate UA" class="icon-btn">{% include "partials/icon_vial.html" %}</a>
+        <a href="{% url 'xray:create' %}" title="Generate X-ray" class="icon-btn">{% include "partials/icon_bone.html" %}</a>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="5" class="muted">No patients found.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% render_pagination page_obj ajax=True %}

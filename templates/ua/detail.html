@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>
+    {% if ua.patient %}
+      UA Result &mdash; {{ ua.patient.code }} <span class="sep">|</span> {{ ua.patient.name }}
+    {% else %}
+      UA Result &mdash; {{ ua.name }} <span class="badge badge-warning" style="vertical-align:middle;">Unlinked</span>
+    {% endif %}
+  </h1>
+  <div class="detail-actions">
+    <a href="{% url 'ua:update' ua.pk %}" class="btn-secondary">Edit</a>
+    <a href="{% url 'ua:print' ua.pk %}" class="btn-secondary" target="_blank">Print</a>
+    <a href="{% url 'ua:download_pdf' ua.pk %}" class="btn-secondary">Download PDF</a>
+    <form method="post" action="{% url 'ua:delete' ua.pk %}" class="inline-form"
+          onsubmit="return confirm('Move this UA result to Trash?');">
+      {% csrf_token %}
+      <button type="submit" class="btn-secondary btn-danger-outline">Delete</button>
+    </form>
+  </div>
+</div>
+
+<div class="detail-grid">
+  <div><span class="muted">Name</span><div>{{ ua.name }}</div></div>
+  <div><span class="muted">Age</span><div>{{ ua.age }}</div></div>
+  <div><span class="muted">Sex</span><div>{{ ua.get_sex_display }}</div></div>
+  <div><span class="muted">Requesting Physician</span><div>{{ ua.requesting_physician.name|default:"—" }}</div></div>
+  <div><span class="muted">Date Received</span><div>{{ ua.date_received|date:"M d, Y" }}</div></div>
+</div>
+
+<h2>Result Values</h2>
+<div class="detail-grid">
+  <div><span class="muted">Ph</span><div>{{ ua.ph }}</div></div>
+  <div><span class="muted">Sugar</span><div>{{ ua.sugar }}</div></div>
+  <div><span class="muted">Protein</span><div>{{ ua.protein }}</div></div>
+  <div><span class="muted">Specific Gravity</span><div>{{ ua.specific_gravity }}</div></div>
+  <div><span class="muted">Pus Cells</span><div>{{ ua.pus_cells }}</div></div>
+  <div><span class="muted">Red Blood Cells</span><div>{{ ua.red_blood_cells }}</div></div>
+  <div><span class="muted">Mucous Thread</span><div>{{ ua.mucous_thread }}</div></div>
+  <div><span class="muted">Epithelial Cells</span><div>{{ ua.epithelial_cells }}</div></div>
+  <div><span class="muted">Bacteria</span><div>{{ ua.bacteria }}</div></div>
+</div>
+
+{% if ua.uric_acid_crystals or ua.wbc_casts or ua.rbc_casts or ua.calcium_oxalate_crystals or ua.triple_phosphate_crystals or ua.amorphous_urates_crystals or ua.wbc_clumps or ua.ammonium_biurates or ua.hyaline_casts or ua.dysmorphic_rbcs or ua.custom_fields %}
+<h2>Additional Findings</h2>
+<div class="detail-grid">
+  {% if ua.uric_acid_crystals %}<div><span class="muted">Uric Acid Crystals</span><div>{{ ua.uric_acid_crystals }}</div></div>{% endif %}
+  {% if ua.wbc_casts %}<div><span class="muted">WBC Casts</span><div>{{ ua.wbc_casts }}</div></div>{% endif %}
+  {% if ua.rbc_casts %}<div><span class="muted">RBC Casts</span><div>{{ ua.rbc_casts }}</div></div>{% endif %}
+  {% if ua.calcium_oxalate_crystals %}<div><span class="muted">Calcium Oxalate Crystals</span><div>{{ ua.calcium_oxalate_crystals }}</div></div>{% endif %}
+  {% if ua.triple_phosphate_crystals %}<div><span class="muted">Triple Phosphate Crystals</span><div>{{ ua.triple_phosphate_crystals }}</div></div>{% endif %}
+  {% if ua.amorphous_urates_crystals %}<div><span class="muted">Amorphous Urates Crystals</span><div>{{ ua.amorphous_urates_crystals }}</div></div>{% endif %}
+  {% if ua.wbc_clumps %}<div><span class="muted">WBC Clumps</span><div>{{ ua.wbc_clumps }}</div></div>{% endif %}
+  {% if ua.ammonium_biurates %}<div><span class="muted">Ammonium Biurates</span><div>{{ ua.ammonium_biurates }}</div></div>{% endif %}
+  {% if ua.hyaline_casts %}<div><span class="muted">Hyaline Casts</span><div>{{ ua.hyaline_casts }}</div></div>{% endif %}
+  {% if ua.dysmorphic_rbcs %}<div><span class="muted">Dysmorphic RBCs</span><div>{{ ua.dysmorphic_rbcs }}</div></div>{% endif %}
+  {% for key, value in ua.custom_fields.items %}
+  <div><span class="muted">{{ key }}</span><div>{{ value }}</div></div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

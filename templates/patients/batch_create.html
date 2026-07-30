@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block content %}
+{% csrf_token %}
+<h1>Batch Create Patients <span class="dev-tag">testing tool</span></h1>
+
+<h2>Option A — Upload a .txt/.csv file</h2>
+<p class="muted">
+  Pipe-delimited, one patient per line: <code>CODE|Name|MM/DD/YYYY|Sex</code><br>
+  Example: <code>26294|VALERIO, RICARDO JR.|01/04/1978|Male</code>
+</p>
+<form id="file-form" class="form-card wide">
+  <input type="file" id="file-input" accept=".txt,.csv">
+  <button type="submit" class="btn-primary" style="margin-top:16px;">Upload &amp; Create</button>
+</form>
+
+<h2 style="margin-top:32px;">Option B — Paste JSON</h2>
+<p class="muted">
+  A JSON array (or single object). Required: <code>code</code>, <code>name</code>.
+  Optional: <code>sex</code>, <code>birthday</code> (YYYY-MM-DD), <code>address</code>,
+  <code>email_address</code>, <code>occupation</code>, <code>contact_number</code>, <code>civil_status</code>.
+</p>
+<form id="json-form" class="form-card wide">
+  <textarea id="json-input" rows="10" placeholder='[
+  {"code": 1001, "name": "Juan Dela Cruz", "sex": "M", "birthday": "1990-01-05"},
+  {"code": 1002, "name": "Maria Santos"}
+]'></textarea>
+  <button type="submit" class="btn-primary">Run Batch</button>
+</form>
+
+<div id="results-section" style="display:none;">
+  <h2>Results</h2>
+  <div id="summary-banner" class="alert"></div>
+  <table class="data-table">
+    <thead><tr><th>Row</th><th>Result</th><th>Detail</th></tr></thead>
+    <tbody id="results-body"></tbody>
+  </table>
+</div>
+
+<div id="batch-loading-overlay" class="loading-overlay">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">Processing your batch upload&hellip;</div>
+  <div class="loading-progress" id="loading-progress">0 of 0 processed</div>
+  <div class="loading-progress-bar"><div class="loading-progress-fill" id="loading-progress-fill"></div></div>
+  <div class="loading-subtext" id="loading-subtext">0 created &middot; 0 failed</div>
+  <button type="button" id="cancel-batch" class="btn-clear" style="margin-top:14px;">Cancel</button>
+</div>
+
+<script>
+const CHUNK_SIZE = 25;
+const overlay = document.getElementById("batch-loading-overlay");
+const progressText = document.getElementById("loading-progress");
+const progressFill = document.getElementById("loading-progress-fill");
+const subtext = document.getElementById("loading-subtext");
+
+function normalizeSex(raw) {
+  const v = (raw || "").trim().toLowerCase();
+  if (v === "m" || v === "male") return "M";
+  if (v === "f" || v === "female") return "F";
+  return raw || "";
+}
+
+function parsePipeLine(line, rowNumber) {
+  const parts = line.split("|");
+  return {
+    _row_number: rowNumber,
+    code: (parts[0] || "").trim(),
+    name: (parts[1] || "").trim(),
+    birthday: (parts[2] || "").trim(),
+    sex: normalizeSex(parts[3]),
+  };
+}
+
+async function runBatch(rows) {
+  overlay.classList.add("visible");
+  let created = 0, failed = 0, processed = 0;
+  let cancelled = false;
+  const allResults = [];
+  const total = rows.length;
+
+  const cancelBtn = document.getElementById("cancel-batch");
+  const onCancel = () => { cancelled = true; };
+  cancelBtn.addEventListener("click", onCancel);
+
+  for (let i = 0; i < total; i += CHUNK_SIZE) {
+    if (cancelled) {
+      allResults.push(...rows.slice(i).map(r => ({ row: r._row_number, ok: false, detail: "Cancelled by user." })));
+      break;
+    }
+    const chunk = rows.slice(i, i + CHUNK_SIZE);
+    try {
+      // Hard timeout so a hung request can never trap the UI on this screen forever.
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 25000);
+      const resp = await fetch("{% url 'patients:batch_create_process' %}", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
+        body: JSON.stringify({ rows: chunk }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
+      if (!resp.ok) {
+        throw new Error(`Server returned ${resp.status}. Your session may have expired — try reloading the page.`);
+      }
+      const data = await resp.json();
+      created += data.created;
+      failed += (data.results.length - data.created);
+      allResults.push(...data.results);
+    } catch (err) {
+      const detail = err.name === "AbortError" ? "Timed out waiting for the server." : err.message;
+      chunk.forEach(r => allResults.push({ row: r._row_number, ok: false, detail }));
+      failed += chunk.length;
+    }
+    processed += chunk.length;
+    progressText.textContent = `${processed} of ${total} processed`;
+    progressFill.style.width = `${Math.round((processed / total) * 100)}%`;
+    subtext.textContent = `${created} created \u00b7 ${failed} failed`;
+  }
+
+  cancelBtn.removeEventListener("click", onCancel);
+  overlay.classList.remove("visible");
+  showResults(allResults, created, failed, total);
+  showToast(
+    cancelled ? `Cancelled — ${created} created before stopping.` : `Batch complete: ${created} created, ${failed} failed.`,
+    failed || cancelled ? "error" : "success"
+  );
+}
+
+function showResults(results, created, failed, total) {
+  const section = document.getElementById("results-section");
+  const banner = document.getElementById("summary-banner");
+  const body = document.getElementById("results-body");
+  section.style.display = "block";
+  banner.className = "alert " + (failed ? "alert-error" : "alert-success");
+  banner.textContent = `Processed ${total} row(s): ${created} created, ${failed} failed.`;
+  body.innerHTML = results.map(r => `
+    <tr>
+      <td>${r.row}</td>
+      <td>${r.ok ? '<span class="badge badge-ok">OK</span>' : '<span class="badge badge-danger">Failed</span>'}</td>
+      <td>${(r.detail || "").replace(/</g, "&lt;")}</td>
+    </tr>`).join("");
+  section.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+document.getElementById("file-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const fileInput = document.getElementById("file-input");
+  const file = fileInput.files[0];
+  if (!file) { showToast("Choose a file first.", "error"); return; }
+  const text = await file.text();
+  const rows = text.split(/\r?\n/).filter(l => l.trim()).map((line, idx) => parsePipeLine(line, idx + 1));
+  if (!rows.length) { showToast("The file appears to be empty.", "error"); return; }
+  runBatch(rows);
+});
+
+document.getElementById("json-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const raw = document.getElementById("json-input").value.trim();
+  if (!raw) { showToast("Paste some JSON first.", "error"); return; }
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch (err) {
+    showToast("Invalid JSON: " + err.message, "error");
+    return;
+  }
+  const rows = (Array.isArray(data) ? data : [data]).map((row, idx) => ({ ...row, _row_number: idx + 1 }));
+  runBatch(rows);
+});
+</script>
+{% endblock %}

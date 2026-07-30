@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>UA Results</h1>
+  <div class="detail-actions">
+    {% if unlinked_count %}
+      <a href="?linked=no" class="btn-secondary btn-unlinked" title="Results not yet linked to a patient record">
+        {{ unlinked_count }} Unlinked
+      </a>
+    {% endif %}
+    <a href="{% url 'ua:create' %}" class="btn-secondary">+ New UA Result</a>
+  </div>
+</div>
+
+<form method="get" id="ua-search-form" class="filter-bar">
+  <div class="unified-search">
+    <button type="submit" class="search-icon-btn" title="Search">{% include "partials/icon_search.html" %}</button>
+    <input type="text" name="q" id="ua-search-input" value="{{ query }}" autocomplete="off"
+           placeholder="Search by patient name or code...">
+    <span class="unified-divider"></span>
+    <select id="ua-physician-filter" title="Filter by requesting physician">
+      <option value="">All physicians</option>
+      {% for doc in doctors %}
+        <option value="{{ doc.pk }}" {% if physician_id == doc.pk|stringformat:"s" %}selected{% endif %}>{{ doc.name }}</option>
+      {% endfor %}
+    </select>
+    <span class="unified-divider"></span>
+    <select id="ua-linked-filter" title="Filter by patient link status">
+      <option value="" {% if not linked %}selected{% endif %}>All results</option>
+      <option value="yes" {% if linked == "yes" %}selected{% endif %}>Linked only</option>
+      <option value="no" {% if linked == "no" %}selected{% endif %}>Unlinked only</option>
+    </select>
+  </div>
+  <div class="date-field"><label>From</label><input type="date" id="ua-date-from" value="{{ date_from }}"></div>
+  <div class="date-field"><label>To</label><input type="date" id="ua-date-to" value="{{ date_to }}"></div>
+  <input type="hidden" id="ua-sort-hidden" value="{{ sort_key }}">
+</form>
+
+<div id="ua-results-container">
+  {% include "ua/_results.html" %}
+</div>
+
+<script>
+const uaResultsContainer = document.getElementById("ua-results-container");
+const uaSearchInput = document.getElementById("ua-search-input");
+const uaPhysicianFilter = document.getElementById("ua-physician-filter");
+const uaLinkedFilter = document.getElementById("ua-linked-filter");
+const uaDateFrom = document.getElementById("ua-date-from");
+const uaDateTo = document.getElementById("ua-date-to");
+const uaSortHidden = document.getElementById("ua-sort-hidden");
+const uaListUrl = "{% url 'ua:list' %}";
+
+function uaBuildUrl() {
+  const params = new URLSearchParams();
+  if (uaSearchInput.value.trim()) params.set("q", uaSearchInput.value.trim());
+  if (uaPhysicianFilter.value) params.set("physician", uaPhysicianFilter.value);
+  if (uaLinkedFilter.value) params.set("linked", uaLinkedFilter.value);
+  if (uaDateFrom.value) params.set("date_from", uaDateFrom.value);
+  if (uaDateTo.value) params.set("date_to", uaDateTo.value);
+  if (uaSortHidden.value) params.set("sort", uaSortHidden.value);
+  return `${uaListUrl}?${params.toString()}`;
+}
+
+async function uaLoadResults(url) {
+  const resp = await fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } });
+  uaResultsContainer.innerHTML = await resp.text();
+  window.history.replaceState({}, "", url);
+}
+
+let uaDebounce;
+uaSearchInput.addEventListener("input", () => {
+  clearTimeout(uaDebounce);
+  uaDebounce = setTimeout(() => uaLoadResults(uaBuildUrl()), 300);
+});
+uaPhysicianFilter.addEventListener("change", () => uaLoadResults(uaBuildUrl()));
+uaLinkedFilter.addEventListener("change", () => uaLoadResults(uaBuildUrl()));
+uaDateFrom.addEventListener("change", () => uaLoadResults(uaBuildUrl()));
+uaDateTo.addEventListener("change", () => uaLoadResults(uaBuildUrl()));
+
+document.getElementById("ua-search-form").addEventListener("submit", (e) => e.preventDefault());
+
+uaResultsContainer.addEventListener("click", (e) => {
+  const link = e.target.closest("a.ajax-link");
+  if (link) {
+    e.preventDefault();
+    const url = new URL(link.href);
+    const newSort = url.searchParams.get("sort");
+    if (newSort) uaSortHidden.value = newSort;
+    uaLoadResults(link.href);
+  }
+});
+</script>
+{% endblock %}

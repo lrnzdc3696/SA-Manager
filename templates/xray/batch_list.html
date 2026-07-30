@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load patient_extras %}
+{% block content %}
+<div class="page-header">
+  <h1>Grouped X-ray Results</h1>
+  <a href="{% url 'xray:list' %}" class="btn-secondary">All Results</a>
+</div>
+<p class="muted">Each group is one "Parse &amp; Save" run from the X-ray tool.</p>
+
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>Group</th>
+      <th>Created</th>
+      <th>Patients</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for batch in page_obj %}
+    <tr>
+      <td>#{{ batch.pk }}</td>
+      <td>{{ batch.created_at|date:"M d, Y H:i" }}</td>
+      <td><span class="summary-badge">{{ batch.result_count }} patient{{ batch.result_count|pluralize }}</span></td>
+      <td class="row-actions">
+        <a href="{% url 'xray:batch_detail' batch.pk %}" title="View batch" class="icon-btn">{% include "partials/icon_eye.html" %}</a>
+        <a href="{% url 'xray:batch_reprint' batch.pk %}" title="Reprint whole batch" class="icon-btn">{% include "partials/icon_print.html" %}</a>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4" class="muted">No groups yet — use "New X-ray Result(s)" on the X-Ray Results page.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% render_pagination page_obj ajax=False %}
+{% endblock %}

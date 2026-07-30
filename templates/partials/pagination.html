@@ -1,0 +1,27 @@
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="pagination">
+  {% if prev_url %}
+    <a class="pg-nav {% if ajax %}ajax-link{% endif %}" href="{{ prev_url }}">&laquo; Prev</a>
+  {% else %}
+    <span class="pg-nav pg-disabled">&laquo; Prev</span>
+  {% endif %}
+
+  {% for item in items %}
+    {% if item.ellipsis %}
+      <span class="pg-ellipsis">&hellip;</span>
+    {% elif item.is_current %}
+      <span class="pg-current">{{ item.number }}</span>
+    {% else %}
+      <a class="pg-link {% if ajax %}ajax-link{% endif %}" href="{{ item.url }}">{{ item.number }}</a>
+    {% endif %}
+  {% endfor %}
+
+  {% if next_url %}
+    <a class="pg-nav {% if ajax %}ajax-link{% endif %}" href="{{ next_url }}">Next &raquo;</a>
+  {% else %}
+    <span class="pg-nav pg-disabled">Next &raquo;</span>
+  {% endif %}
+
+  <span class="pg-summary muted">{{ page_obj.paginator.count }} total</span>
+</nav>
+{% endif %}

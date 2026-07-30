@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Edit X-Ray Result</h1>
+<form method="post" class="form-card wide" id="xray-edit-form">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  {{ form.patient }}
+
+  <div class="form-row">
+    <label for="{{ form.patient_search.id_for_label }}">Patient (optional — leave blank if not yet encoded)</label>
+    {{ form.patient_search }}
+    <div id="xray-patient-suggestions" class="autocomplete-list"></div>
+  </div>
+
+  {% for field in form %}
+    {% if field.name != "patient" and field.name != "patient_search" %}
+    <div class="form-row">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.errors %}<div class="field-error">{{ field.errors|striptags }}</div>{% endif %}
+    </div>
+    {% endif %}
+  {% endfor %}
+
+  <div class="form-actions">
+    <button type="submit" class="btn-primary">Save Changes</button>
+    <a href="{% url 'xray:detail' xray.pk %}" class="btn-clear">Cancel</a>
+  </div>
+</form>
+
+<script>
+const xrPatientSearch = document.getElementById("{{ form.patient_search.id_for_label }}");
+const xrPatientHidden = document.getElementById("{{ form.patient.id_for_label }}");
+const xrSuggestions = document.getElementById("xray-patient-suggestions");
+
+let xrAcDebounce;
+xrPatientSearch.addEventListener("input", () => {
+  clearTimeout(xrAcDebounce);
+  const q = xrPatientSearch.value.trim();
+  if (q.length < 1) { xrSuggestions.innerHTML = ""; return; }
+  xrAcDebounce = setTimeout(async () => {
+    const resp = await fetch(`/api/patients/autocomplete/?q=${encodeURIComponent(q)}`);
+    const data = await resp.json();
+    xrSuggestions.innerHTML = "";
+    data.results.forEach(p => {
+      const item = document.createElement("div");
+      item.className = "autocomplete-item";
+      item.textContent = `${p.code} — ${p.name}`;
+      item.addEventListener("click", () => {
+        xrPatientHidden.value = p.id;
+        xrPatientSearch.value = `${p.code} - ${p.name}`;
+        xrSuggestions.innerHTML = "";
+      });
+      xrSuggestions.appendChild(item);
+    });
+  }, 250);
+});
+
+document.addEventListener("click", (e) => {
+  if (!xrSuggestions.contains(e.target) && e.target !== xrPatientSearch) {
+    xrSuggestions.innerHTML = "";
+  }
+});
+</script>
+{% endblock %}

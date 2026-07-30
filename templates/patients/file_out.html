@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>File Out</h1>
+<p class="muted">
+  {% if when == "today" %}Files filed out today.
+  {% elif when == "prior" %}Files currently out, filed out before today (For Filing).
+  {% else %}Patients whose physical file is currently outside storage.{% endif %}
+  {% if when %}<a href="{% url 'patients:file_out_list' %}">Clear filter</a>{% endif %}
+</p>
+
+<form method="get" id="fo-search-form" class="filter-bar">
+  <div class="unified-search">
+    <button type="submit" class="search-icon-btn" title="Search">
+      {% include "partials/icon_search.html" %}
+    </button>
+    <input type="text" name="q" id="fo-search-input" value="{{ raw_query }}" autocomplete="off"
+           placeholder="Search by name or code...">
+    {% if raw_query %}<button type="button" id="fo-clear-search" class="clear-btn" title="Clear">&times;</button>{% endif %}
+  </div>
+  <input type="hidden" name="sort" id="fo-sort-hidden" value="{{ sort_key }}">
+  <input type="hidden" name="when" id="fo-when-hidden" value="{{ when }}">
+</form>
+
+<div id="fo-results-container">
+  {% include "patients/_file_out_results.html" %}
+</div>
+
+<script>
+const foResultsContainer = document.getElementById("fo-results-container");
+const foSearchInput = document.getElementById("fo-search-input");
+const foSortHidden = document.getElementById("fo-sort-hidden");
+const foListUrl = "{% url 'patients:file_out_list' %}";
+
+function foBuildUrl() {
+  const params = new URLSearchParams();
+  if (foSearchInput.value.trim()) params.set("q", foSearchInput.value.trim());
+  if (foSortHidden.value) params.set("sort", foSortHidden.value);
+  const whenVal = document.getElementById("fo-when-hidden").value;
+  if (whenVal) params.set("when", whenVal);
+  return `${foListUrl}?${params.toString()}`;
+}
+
+async function foLoadResults(url) {
+  const resp = await fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } });
+  const html = await resp.text();
+  foResultsContainer.innerHTML = html;
+  window.history.replaceState({}, "", url);
+  foBindEvents();
+}
+
+let foDebounce;
+foSearchInput.addEventListener("input", () => {
+  clearTimeout(foDebounce);
+  foDebounce = setTimeout(() => foLoadResults(foBuildUrl()), 300);
+});
+
+document.addEventListener("click", (e) => {
+  if (e.target && e.target.id === "fo-clear-search") {
+    foSearchInput.value = "";
+    foLoadResults(foBuildUrl());
+  }
+});
+
+document.getElementById("fo-search-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  foLoadResults(foBuildUrl());
+});
+
+foResultsContainer.addEventListener("click", (e) => {
+  const link = e.target.closest("a.ajax-link");
+  if (link) {
+    e.preventDefault();
+    const url = new URL(link.href);
+    const newSort = url.searchParams.get("sort");
+    if (newSort) foSortHidden.value = newSort;
+    foLoadResults(link.href);
+  }
+});
+
+async function postJSON(url) {
+  const resp = await fetch(url, { method: "POST", headers: { "X-CSRFToken": getCsrfToken(), "X-Requested-With": "XMLHttpRequest" } });
+  return resp.json();
+}
+
+function foBindEvents() {
+  foResultsContainer.querySelectorAll(".copy-only").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const data = await postJSON(btn.dataset.url);
+      if (data.ok) {
+        await navigator.clipboard.writeText(data.clipboard_text);
+        showToast("Copied to clipboard.");
+      }
+    });
+  });
+  foResultsContainer.querySelectorAll(".mark-returned").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const data = await postJSON(btn.dataset.url);
+      if (data.ok) {
+        btn.closest("tr").remove();
+        showToast("Marked as returned.");
+      }
+    });
+  });
+}
+foBindEvents();
+</script>
+{% endblock %}

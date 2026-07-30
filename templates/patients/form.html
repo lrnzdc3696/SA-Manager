@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{% if mode == "edit" %}Edit Patient{% else %}New Patient{% endif %}</h1>
+
+<form method="post" class="form-card">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+
+  {% for field in form %}
+    {% if field.name not in more_fields %}
+    <div class="form-row">
+      <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+      {{ field }}
+      {% if field.errors %}<div class="field-error">{{ field.errors|striptags }}</div>{% endif %}
+    </div>
+    {% endif %}
+  {% endfor %}
+
+  <button type="button" id="toggle-more" class="link-btn">Show more fields &darr;</button>
+
+  <div id="more-fields" class="more-fields">
+    {% for field in form %}
+      {% if field.name in more_fields %}
+      <div class="form-row">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<div class="field-error">{{ field.errors|striptags }}</div>{% endif %}
+      </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" name="action" value="save" class="btn-primary">
+      {% if mode == "edit" %}Save Changes{% else %}Create Patient{% endif %}
+    </button>
+    {% if mode == "create" %}
+      <button type="submit" name="action" value="add_another" class="btn-secondary">Save &amp; Add Another</button>
+    {% endif %}
+    <a href="{% url 'patients:list' %}" class="btn-clear">Cancel</a>
+  </div>
+</form>
+
+<script>
+const toggleBtn = document.getElementById("toggle-more");
+const moreFields = document.getElementById("more-fields");
+toggleBtn.addEventListener("click", () => {
+  const isHidden = moreFields.style.display === "none" || !moreFields.style.display;
+  moreFields.style.display = isHidden ? "block" : "none";
+  toggleBtn.textContent = isHidden ? "Show fewer fields ↑" : "Show more fields ↓";
+});
+</script>
+{% endblock %}

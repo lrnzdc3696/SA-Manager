@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>UA Result - {{ ua.patient.code|default:ua.name }}</title>
+<style>
+  /* Margins match the clinic's original Excel template page setup exactly. */
+  @page {
+    size: A4;
+    margin-top: 1.265in;
+    margin-right: 0.25in;
+    margin-bottom: 0.75in;
+    margin-left: 0.25in;
+  }
+  body { font-family: Calibri, Carlito, Arial, sans-serif; font-size: 11pt; color: #000; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 3px 4px; vertical-align: bottom; }
+
+  .clinic-name {
+    text-align: center; font-family: Calibri, Carlito, Arial, sans-serif;
+    font-size: 22pt; font-weight: bold;
+  }
+  .clinic-sub {
+    text-align: center; font-family: "Calibri Light", Calibri, Carlito, Arial, sans-serif;
+    font-size: 11pt; font-weight: bold;
+  }
+  .header-rule { border-bottom: 2.5pt solid #000; margin: 4px 0 10px; }
+
+  .info-table td { font-size: 11pt; padding: 4px 4px 6px; }
+  .info-label { white-space: nowrap; }
+  .info-value { border-bottom: 1pt solid #000; text-align: center; }
+
+  .report-title {
+    text-align: center; font-size: 16pt; font-weight: bold;
+    text-transform: uppercase; margin: 14px 0 12px;
+  }
+
+  .results-table td { font-size: 11pt; padding: 5px 4px; }
+  .results-label { white-space: nowrap; }
+  .results-value { border-bottom: 1pt solid #000; text-align: center; }
+  .results-spacer { width: 24px; }
+
+  .not-valid {
+    text-align: center; font-family: Calibri, Carlito, Arial, sans-serif;
+    font-size: 9pt; color: #FF0000; margin: 18px 0 8px;
+  }
+
+  .sig-table { margin-top: 26px; }
+  .sig-table td { text-align: center; font-size: 11pt; padding: 2px 10px; }
+  .sig-name { border-bottom: 1pt solid #000; padding-bottom: 3px; }
+  .sig-role, .sig-license { padding-top: 3px; }
+</style>
+</head>
+<body>
+  <div class="clinic-name">{{ clinic.clinic_name }}</div>
+  <div class="clinic-sub">{{ clinic.clinic_address }}</div>
+  <div class="clinic-sub">Tel. No.: {{ clinic.clinic_tel }}</div>
+  <div class="header-rule">&nbsp;</div>
+
+  <table class="info-table">
+    <tr>
+      <td class="info-label" width="14%">Name:</td>
+      <td class="info-value" width="40%">{{ ua.name }}</td>
+      <td class="info-label" width="8%">Age:</td>
+      <td class="info-value" width="14%">{{ ua.age }} y/o</td>
+      <td class="info-label" width="8%">Sex:</td>
+      <td class="info-value" width="16%">{{ ua.get_sex_display|upper }}</td>
+    </tr>
+    <tr>
+      <td class="info-label">Requesting Physician:</td>
+      <td class="info-value" colspan="3">{{ ua.requesting_physician.name|default:"" }}</td>
+      <td class="info-label" colspan="1">Date Received:</td>
+      <td class="info-value">{{ ua.date_received|date:"n/j/Y" }}</td>
+    </tr>
+  </table>
+
+  <div class="report-title">Urinalysis Result</div>
+
+  <table class="results-table">
+    <tr>
+      <td class="results-label" width="20%">Ph:</td>
+      <td class="results-value" width="24%">{{ ua.ph }}</td>
+      <td class="results-spacer"></td>
+      <td class="results-label" width="20%">Red Blood Cells:</td>
+      <td class="results-value" width="24%">{{ ua.red_blood_cells }}</td>
+    </tr>
+    <tr>
+      <td class="results-label">Sugar:</td>
+      <td class="results-value">{{ ua.sugar }}</td>
+      <td class="results-spacer"></td>
+      <td class="results-label">Mucous Thread:</td>
+      <td class="results-value">{{ ua.mucous_thread }}</td>
+    </tr>
+    <tr>
+      <td class="results-label">Protein:</td>
+      <td class="results-value">{{ ua.protein }}</td>
+      <td class="results-spacer"></td>
+      <td class="results-label">Epithelial Cells:</td>
+      <td class="results-value">{{ ua.epithelial_cells }}</td>
+    </tr>
+    <tr>
+      <td class="results-label">Specific Gravity:</td>
+      <td class="results-value">{{ ua.specific_gravity }}</td>
+      <td class="results-spacer"></td>
+      <td class="results-label">Bacteria:</td>
+      <td class="results-value">{{ ua.bacteria }}</td>
+    </tr>
+    <tr>
+      <td class="results-label">Pus Cells:</td>
+      <td class="results-value">{{ ua.pus_cells }}</td>
+      <td class="results-spacer"></td>
+      {% if ua.wbc_clumps %}
+      <td class="results-label">WBC in Clumps:</td>
+      <td class="results-value">{{ ua.wbc_clumps }}</td>
+      {% else %}
+      <td></td><td></td>
+      {% endif %}
+    </tr>
+    {% if ua.uric_acid_crystals %}<tr><td></td><td></td><td></td><td class="results-label">Uric Acid Crystals:</td><td class="results-value">{{ ua.uric_acid_crystals }}</td></tr>{% endif %}
+    {% if ua.wbc_casts %}<tr><td></td><td></td><td></td><td class="results-label">WBC Casts:</td><td class="results-value">{{ ua.wbc_casts }}</td></tr>{% endif %}
+    {% if ua.rbc_casts %}<tr><td></td><td></td><td></td><td class="results-label">RBC Casts:</td><td class="results-value">{{ ua.rbc_casts }}</td></tr>{% endif %}
+    {% if ua.calcium_oxalate_crystals %}<tr><td></td><td></td><td></td><td class="results-label">Calcium Oxalate Crystals:</td><td class="results-value">{{ ua.calcium_oxalate_crystals }}</td></tr>{% endif %}
+    {% if ua.triple_phosphate_crystals %}<tr><td></td><td></td><td></td><td class="results-label">Triple Phosphate Crystals:</td><td class="results-value">{{ ua.triple_phosphate_crystals }}</td></tr>{% endif %}
+    {% if ua.amorphous_urates_crystals %}<tr><td></td><td></td><td></td><td class="results-label">Amorphous Urates Crystals:</td><td class="results-value">{{ ua.amorphous_urates_crystals }}</td></tr>{% endif %}
+    {% if ua.ammonium_biurates %}<tr><td></td><td></td><td></td><td class="results-label">Ammonium Biurates:</td><td class="results-value">{{ ua.ammonium_biurates }}</td></tr>{% endif %}
+    {% if ua.hyaline_casts %}<tr><td></td><td></td><td></td><td class="results-label">Hyaline Casts:</td><td class="results-value">{{ ua.hyaline_casts }}</td></tr>{% endif %}
+    {% if ua.dysmorphic_rbcs %}<tr><td></td><td></td><td></td><td class="results-label">Dysmorphic RBCs:</td><td class="results-value">{{ ua.dysmorphic_rbcs }}</td></tr>{% endif %}
+    {% for key, value in ua.custom_fields.items %}
+    <tr><td></td><td></td><td></td><td class="results-label">{{ key }}:</td><td class="results-value">{{ value }}</td></tr>
+    {% endfor %}
+  </table>
+
+  <div class="not-valid">NOT VALID WITHOUT DRY SEAL</div>
+
+  <table class="sig-table">
+    <tr>
+      <td class="sig-name" width="50%">{{ clinic.medtech_name }}</td>
+      <td class="sig-name" width="50%">{{ clinic.physician_name }}</td>
+    </tr>
+    <tr>
+      <td class="sig-role">Medical Technologist</td>
+      <td class="sig-role">Physician</td>
+    </tr>
+    <tr>
+      <td class="sig-license">Lic. No.: {{ clinic.medtech_license_no }}</td>
+      <td class="sig-license">Lic. No.: {{ clinic.physician_license_no }}</td>
+    </tr>
+  </table>
+</body>
+</html>

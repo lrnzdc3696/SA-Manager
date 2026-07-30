@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Trash</h1>
+<p class="muted">Soft-deleted records. Restore brings them back everywhere; Permanent Delete cannot be undone.</p>
+
+<h2>Patients</h2>
+<table class="data-table">
+  <thead><tr><th>Code</th><th>Name</th><th>Deleted</th><th>Actions</th></tr></thead>
+  <tbody>
+    {% for p in deleted_patients %}
+    <tr>
+      <td>{{ p.code }}</td>
+      <td>{{ p.name }}</td>
+      <td>{{ p.deleted_at|date:"M d, Y H:i" }}</td>
+      <td class="row-actions">
+        <form method="post" action="{% url 'patients:restore' p.pk %}" class="inline-form">
+          {% csrf_token %}<button type="submit" class="link-btn">Restore</button>
+        </form>
+        <form method="post" action="{% url 'patients:permanent_delete' p.pk %}" class="inline-form"
+              onsubmit="return confirm('Permanently delete {{ p.name }}? This cannot be undone.');">
+          {% csrf_token %}<button type="submit" class="link-btn danger">Delete Forever</button>
+        </form>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4" class="muted">No deleted patients.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>UA Results</h2>
+<table class="data-table">
+  <thead><tr><th>Patient</th><th>Date Received</th><th>Deleted</th><th>Actions</th></tr></thead>
+  <tbody>
+    {% for ua in deleted_ua %}
+    <tr>
+      <td>{% if ua.patient %}{{ ua.patient.code }} - {{ ua.patient.name }}{% else %}<span class="muted">Unlinked</span>{% endif %}</td>
+      <td>{{ ua.date_received|date:"M d, Y" }}</td>
+      <td>{{ ua.deleted_at|date:"M d, Y H:i" }}</td>
+      <td class="row-actions">
+        <form method="post" action="{% url 'ua:restore' ua.pk %}" class="inline-form">
+          {% csrf_token %}<button type="submit" class="link-btn">Restore</button>
+        </form>
+        <form method="post" action="{% url 'ua:permanent_delete' ua.pk %}" class="inline-form"
+              onsubmit="return confirm('Permanently delete this UA result? This cannot be undone.');">
+          {% csrf_token %}<button type="submit" class="link-btn danger">Delete Forever</button>
+        </form>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4" class="muted">No deleted UA results.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>X-Ray Results</h2>
+<table class="data-table">
+  <thead><tr><th>Patient</th><th>Date of Exam</th><th>Deleted</th><th>Actions</th></tr></thead>
+  <tbody>
+    {% for xr in deleted_xray %}
+    <tr>
+      <td>{% if xr.patient %}{{ xr.patient.code }} - {{ xr.patient.name }}{% else %}<span class="muted">Unlinked</span>{% endif %}</td>
+      <td>{{ xr.date_of_exam|date:"M d, Y" }}</td>
+      <td>{{ xr.deleted_at|date:"M d, Y H:i" }}</td>
+      <td class="row-actions">
+        <form method="post" action="{% url 'xray:restore' xr.pk %}" class="inline-form">
+          {% csrf_token %}<button type="submit" class="link-btn">Restore</button>
+        </form>
+        <form method="post" action="{% url 'xray:permanent_delete' xr.pk %}" class="inline-form"
+              onsubmit="return confirm('Permanently delete this X-ray result? This cannot be undone.');">
+          {% csrf_token %}<button type="submit" class="link-btn danger">Delete Forever</button>
+        </form>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4" class="muted">No deleted X-ray results.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

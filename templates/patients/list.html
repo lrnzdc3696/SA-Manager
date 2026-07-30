@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>Patients</h1>
+</div>
+
+<form method="get" id="search-form" class="filter-bar">
+  <div class="unified-search">
+    <button type="submit" class="search-icon-btn" title="Search">
+      {% include "partials/icon_search.html" %}
+    </button>
+    <input type="text" name="q" id="search-input" value="{{ raw_query }}" autocomplete="off"
+           placeholder="Search by name, code, or range (e.g. 2600-2700)...">
+    {% if raw_query %}<button type="button" id="clear-search" class="clear-btn" title="Clear">&times;</button>{% endif %}
+    <span class="unified-divider"></span>
+    <select name="status" id="status-filter" title="Filter by file status">
+      <option value="" {% if not status_filter %}selected{% endif %}>All statuses</option>
+      <option value="in" {% if status_filter == "in" %}selected{% endif %}>File In</option>
+      <option value="out" {% if status_filter == "out" %}selected{% endif %}>File Out</option>
+      <option value="missing" {% if status_filter == "missing" %}selected{% endif %}>Missing</option>
+    </select>
+  </div>
+  <input type="hidden" name="sort" id="sort-hidden" value="{{ sort_key }}">
+  <input type="hidden" name="registered_today" id="registered-today-hidden" value="{% if registered_today %}1{% endif %}">
+  <a href="{% url 'patients:create' %}" class="btn-secondary btn-new-patient">+ New Patient</a>
+  <a href="{% url 'patients:batch_create' %}" class="btn-feature" title="Bulk-import patients from a file or JSON">
+    {% include "partials/icon_upload.html" %} Batch Create
+  </a>
+</form>
+
+<div id="results-container">
+  {% include "patients/_results.html" %}
+</div>
+
+<script>
+const resultsContainer = document.getElementById("results-container");
+const searchForm = document.getElementById("search-form");
+const searchInput = document.getElementById("search-input");
+const statusFilter = document.getElementById("status-filter");
+const sortHidden = document.getElementById("sort-hidden");
+const listUrl = "{% url 'patients:list' %}";
+
+function buildUrl() {
+  const params = new URLSearchParams();
+  if (searchInput.value.trim()) params.set("q", searchInput.value.trim());
+  if (statusFilter.value) params.set("status", statusFilter.value);
+  if (sortHidden.value) params.set("sort", sortHidden.value);
+  const regToday = document.getElementById("registered-today-hidden").value;
+  if (regToday) params.set("registered_today", regToday);
+  return `${listUrl}?${params.toString()}`;
+}
+
+async function loadResults(url) {
+  const resp = await fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } });
+  const html = await resp.text();
+  resultsContainer.innerHTML = html;
+  window.history.replaceState({}, "", url);
+  bindResultEvents();
+}
+
+function performSearch() { loadResults(buildUrl()); }
+
+let debounceTimer;
+searchInput.addEventListener("input", () => {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(performSearch, 300);
+});
+statusFilter.addEventListener("change", performSearch);
+
+document.addEventListener("click", (e) => {
+  if (e.target && e.target.id === "clear-search") {
+    searchInput.value = "";
+    performSearch();
+  }
+});
+
+searchForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  performSearch();
+});
+
+resultsContainer.addEventListener("click", (e) => {
+  const link = e.target.closest("a.ajax-link");
+  if (link) {
+    e.preventDefault();
+    const url = new URL(link.href);
+    // keep our hidden sort field in sync whenever a header/pagination link changes it
+    const newSort = url.searchParams.get("sort");
+    if (newSort) sortHidden.value = newSort;
+    loadResults(link.href);
+  }
+});
+
+async function postJSON(url) {
+  const resp = await fetch(url, { method: "POST", headers: { "X-CSRFToken": getCsrfToken() } });
+  return resp.json();
+}
+
+function bindResultEvents() {
+  resultsContainer.querySelectorAll(".copy-only").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const data = await postJSON(btn.dataset.url);
+      if (data.ok) {
+        await navigator.clipboard.writeText(data.clipboard_text);
+        showToast("Copied to clipboard.");
+      }
+    });
+  });
+
+  resultsContainer.querySelectorAll(".copy-file-out").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const data = await postJSON(btn.dataset.url);
+      if (data.ok) {
+        await navigator.clipboard.writeText(data.clipboard_text);
+        const row = btn.closest("tr");
+        row.querySelector(".status-cell").innerHTML =
+          '<span class="badge badge-danger">' + data.file_status_label + '</span>';
+        showToast("Copied to clipboard and marked as filed out.");
+      }
+    });
+  });
+}
+bindResultEvents();
+</script>
+{% endblock %}

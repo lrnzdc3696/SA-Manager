@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>X-Ray Results</h1>
+  <div class="detail-actions">
+    {% if unlinked_count %}
+      <a href="?linked=no" class="btn-secondary btn-unlinked" title="Results not yet linked to a patient record">
+        {{ unlinked_count }} Unlinked
+      </a>
+    {% endif %}
+    <a href="{% url 'xray:batch_list' %}" class="btn-secondary">Grouped View</a>
+    <a href="{% url 'xray:create' %}" class="btn-feature">{% include "partials/icon_upload.html" %} New X-ray Result(s)</a>
+  </div>
+</div>
+
+<form method="get" id="xr-search-form" class="filter-bar">
+  <div class="unified-search">
+    <button type="submit" class="search-icon-btn" title="Search">{% include "partials/icon_search.html" %}</button>
+    <input type="text" name="q" id="xr-search-input" value="{{ query }}" autocomplete="off"
+           placeholder="Search by patient name, code, or case number...">
+    <span class="unified-divider"></span>
+    <select id="xr-linked-filter" title="Filter by patient link status">
+      <option value="" {% if not linked %}selected{% endif %}>All results</option>
+      <option value="yes" {% if linked == "yes" %}selected{% endif %}>Linked only</option>
+      <option value="no" {% if linked == "no" %}selected{% endif %}>Unlinked only</option>
+    </select>
+  </div>
+  <div class="date-field"><label>From</label><input type="date" id="xr-date-from" value="{{ date_from }}"></div>
+  <div class="date-field"><label>To</label><input type="date" id="xr-date-to" value="{{ date_to }}"></div>
+  <input type="hidden" id="xr-sort-hidden" value="{{ sort_key }}">
+</form>
+
+<div id="xr-results-container">
+  {% include "xray/_results.html" %}
+</div>
+
+<script>
+const xrResultsContainer = document.getElementById("xr-results-container");
+const xrSearchInput = document.getElementById("xr-search-input");
+const xrLinkedFilter = document.getElementById("xr-linked-filter");
+const xrDateFrom = document.getElementById("xr-date-from");
+const xrDateTo = document.getElementById("xr-date-to");
+const xrSortHidden = document.getElementById("xr-sort-hidden");
+const xrListUrl = "{% url 'xray:list' %}";
+
+function xrBuildUrl() {
+  const params = new URLSearchParams();
+  if (xrSearchInput.value.trim()) params.set("q", xrSearchInput.value.trim());
+  if (xrLinkedFilter.value) params.set("linked", xrLinkedFilter.value);
+  if (xrDateFrom.value) params.set("date_from", xrDateFrom.value);
+  if (xrDateTo.value) params.set("date_to", xrDateTo.value);
+  if (xrSortHidden.value) params.set("sort", xrSortHidden.value);
+  return `${xrListUrl}?${params.toString()}`;
+}
+
+async function xrLoadResults(url) {
+  const resp = await fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } });
+  xrResultsContainer.innerHTML = await resp.text();
+  window.history.replaceState({}, "", url);
+}
+
+let xrDebounce;
+xrSearchInput.addEventListener("input", () => {
+  clearTimeout(xrDebounce);
+  xrDebounce = setTimeout(() => xrLoadResults(xrBuildUrl()), 300);
+});
+xrLinkedFilter.addEventListener("change", () => xrLoadResults(xrBuildUrl()));
+xrDateFrom.addEventListener("change", () => xrLoadResults(xrBuildUrl()));
+xrDateTo.addEventListener("change", () => xrLoadResults(xrBuildUrl()));
+
+document.getElementById("xr-search-form").addEventListener("submit", (e) => e.preventDefault());
+
+xrResultsContainer.addEventListener("click", (e) => {
+  const link = e.target.closest("a.ajax-link");
+  if (link) {
+    e.preventDefault();
+    const url = new URL(link.href);
+    const newSort = url.searchParams.get("sort");
+    if (newSort) xrSortHidden.value = newSort;
+    xrLoadResults(link.href);
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="login-wrap">
+  <div class="login-card">
+    <h1>SA Manager</h1>
+    <p class="muted">Admin / Developer Mode login</p>
+    <form method="post">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <label>Username</label>
+      {{ form.username }}
+      <label>Password</label>
+      {{ form.password }}
+      <button type="submit" class="btn-primary">Log in</button>
+    </form>
+    <a href="{% url 'core:dashboard' %}" class="muted-link">Continue in Staff Mode</a>
+  </div>
+</div>
+{% endblock %}

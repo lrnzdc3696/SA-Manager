@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>Doctors</h1>
+  <a href="{% url 'accounts:doctor_create' %}" class="btn-secondary">+ Add Doctor</a>
+</div>
+<p class="muted">Used for auto-assigning the Requesting Physician on new UA results by patient age.</p>
+
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Age Range</th>
+      <th>Status</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for doctor in doctors %}
+    <tr>
+      <td>{{ doctor.name }}</td>
+      <td>{% if doctor.max_age %}{{ doctor.min_age }}–{{ doctor.max_age }}{% else %}{{ doctor.min_age }}+{% endif %}</td>
+      <td>
+        {% if doctor.is_active %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge badge-danger">Inactive</span>{% endif %}
+      </td>
+      <td class="row-actions">
+        <a href="{% url 'accounts:doctor_update' doctor.pk %}" title="Edit" class="icon-btn">{% include "partials/icon_edit.html" %}</a>
+        <form method="post" action="{% url 'accounts:doctor_delete' doctor.pk %}" class="inline-form"
+              onsubmit="return confirm('Remove {{ doctor.name }}? Existing results referencing them keep their history, just unlinked from this doctor.');">
+          {% csrf_token %}
+          <button type="submit" class="icon-btn danger" title="Delete">{% include "partials/icon_trash.html" %}</button>
+        </form>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4" class="muted">No doctors yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

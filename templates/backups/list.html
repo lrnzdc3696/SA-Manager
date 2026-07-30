@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Backups</h1>
+<p class="muted">
+  A backup bundles the patient database and generated PDF reports into one
+  file you can move to another computer. Restoring is additive/overwriting by
+  record — it won't erase anything currently in the database that isn't in
+  the backup file.
+</p>
+
+<div class="form-card wide" style="margin-bottom: 24px;">
+  <h2 style="margin-top:0;">Create a Backup</h2>
+  <form method="post" action="{% url 'backups:create' %}" id="backup-create-form">
+    {% csrf_token %}
+    <button type="submit" class="btn-primary">Create Backup Now</button>
+  </form>
+</div>
+
+<div class="form-card wide" style="margin-bottom: 24px;">
+  <h2 style="margin-top:0;">Restore from a Backup File</h2>
+  <form method="post" action="{% url 'backups:restore' %}" enctype="multipart/form-data" id="backup-restore-form">
+    {% csrf_token %}
+    <input type="file" name="backup_file" accept=".zip" required>
+    <button type="submit" class="btn-secondary" style="margin-top:16px;">Restore</button>
+  </form>
+</div>
+
+<h2>Backup History</h2>
+<table class="data-table">
+  <thead><tr><th>Filename</th><th>Created</th><th>Size</th><th>By</th><th>Actions</th></tr></thead>
+  <tbody>
+    {% for backup in backups %}
+    <tr>
+      <td>{{ backup.filename }}</td>
+      <td>{{ backup.created_at|date:"M d, Y H:i" }}</td>
+      <td>{{ backup.size_bytes|filesizeformat }}</td>
+      <td>{{ backup.created_by|default:"—" }}</td>
+      <td class="row-actions">
+        <a href="{% url 'backups:download' backup.pk %}" title="Download" class="icon-btn">{% include "partials/icon_file.html" %}</a>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="5" class="muted">No backups yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<div id="backup-loading-overlay" class="loading-overlay">
+  <div class="loading-spinner"></div>
+  <div class="loading-text" id="backup-loading-text">Creating backup&hellip;</div>
+  <div class="loading-subtext">This can take a moment if there are many PDF reports.</div>
+</div>
+
+<script>
+const backupOverlay = document.getElementById("backup-loading-overlay");
+const backupLoadingText = document.getElementById("backup-loading-text");
+
+document.getElementById("backup-create-form").addEventListener("submit", () => {
+  backupLoadingText.textContent = "Creating backup\u2026";
+  backupOverlay.classList.add("visible");
+});
+
+document.getElementById("backup-restore-form").addEventListener("submit", (e) => {
+  if (!confirm("Restore from this file? Records in the backup will overwrite any matching records currently in the database.")) {
+    e.preventDefault();
+    return;
+  }
+  backupLoadingText.textContent = "Restoring backup\u2026";
+  backupOverlay.classList.add("visible");
+});
+</script>
+{% endblock %}
