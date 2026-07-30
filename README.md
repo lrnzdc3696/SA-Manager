@@ -1,2 +1,41 @@
-# SA-Manager
-SA Systems is a Django-based clinic management system for managing patient records, generating Urinalysis (UA) and X-ray reports, and tracking physical files.
+# SA Systems
+
+**SA Systems** is a local clinic management system built with **Django** to simplify patient record management and automate the generation of Urinalysis (UA) and X-ray reports. Designed for use within a single clinic, it helps improve workflow efficiency while keeping patient information organized and easily accessible over a local network.
+
+## Features
+
+* 👤 Patient record management
+* 📋 Multiple UA and X-ray records per patient
+* 🩺 Automated UA report generation
+* 🤖 AI-assisted X-ray report correction (Grok API)
+* 📄 Printable reports with PDF export
+* 📁 Physical file tracking (File In / File Out)
+* 🔍 Fast patient search and sorting
+* 💾 Database backup and restore
+* 🗑️ Trash system for recoverable deletions
+* 🔐 Role-based permissions (Staff & Admin)
+* ⚙️ Configurable system settings, abbreviations, and X-ray shortcuts
+
+## Technology Stack
+
+* **Backend:** Django, Django REST Framework
+* **Database:** PostgreSQL (Production), SQLite (Development)
+* **Frontend:** Django Templates, HTML, CSS, JavaScript
+* **AI Integration:** Grok API (X-ray text correction)
+
+## Project Goals
+
+* Reduce manual paperwork
+* Improve clinic workflow efficiency
+* Organize patient records in a centralized system
+* Generate consistent, printable medical reports
+* Provide a maintainable and scalable foundation for future enhancements
+
+## Future Plans
+
+* Audit logs
+* Activity history
+* Analytics dashboard
+* Additional report templates
+* Enhanced local network deployment
+* More AI-assisted workflow features
