@@ -1,6 +1,6 @@
 from decouple import config
 
-_env = config("DJANGO_ENV", default="dev")
+_env = config("DJANGO_ENV")
 
 if _env == "prod":
     from .prod import *  # noqa
