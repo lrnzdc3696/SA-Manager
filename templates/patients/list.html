@@ -5,6 +5,7 @@
 </div>
 
 <form method="get" id="search-form" class="filter-bar">
+  {% csrf_token %}
   <div class="unified-search">
     <button type="submit" class="search-icon-btn" title="Search">
       {% include "partials/icon_search.html" %}
@@ -96,12 +97,34 @@ async function postJSON(url) {
   return resp.json();
 }
 
+async function copyToClipboard(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+
+  try {
+    document.execCommand("copy");
+  } finally {
+    document.body.removeChild(textarea);
+  }
+}
+
 function bindResultEvents() {
   resultsContainer.querySelectorAll(".copy-only").forEach(btn => {
     btn.addEventListener("click", async () => {
       const data = await postJSON(btn.dataset.url);
       if (data.ok) {
-        await navigator.clipboard.writeText(data.clipboard_text);
+        await copyToClipboard(data.clipboard_text);
         showToast("Copied to clipboard.");
       }
     });
@@ -111,7 +134,7 @@ function bindResultEvents() {
     btn.addEventListener("click", async () => {
       const data = await postJSON(btn.dataset.url);
       if (data.ok) {
-        await navigator.clipboard.writeText(data.clipboard_text);
+        await copyToClipboard(data.clipboard_text);
         const row = btn.closest("tr");
         row.querySelector(".status-cell").innerHTML =
           '<span class="badge badge-danger">' + data.file_status_label + '</span>';

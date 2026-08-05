@@ -82,12 +82,33 @@ async function postJSON(url) {
   return resp.json();
 }
 
+
+async function copyToClipboard(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text);
+  }
+
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.style.position = "fixed";
+  textarea.style.left = "-9999px";
+
+  document.body.appendChild(textarea);
+  textarea.select();
+
+  try {
+    document.execCommand("copy");
+  } finally {
+    document.body.removeChild(textarea);
+  }
+}
+
 function foBindEvents() {
   foResultsContainer.querySelectorAll(".copy-only").forEach(btn => {
     btn.addEventListener("click", async () => {
       const data = await postJSON(btn.dataset.url);
       if (data.ok) {
-        await navigator.clipboard.writeText(data.clipboard_text);
+        await copyToClipboard(data.clipboard_text);
         showToast("Copied to clipboard.");
       }
     });
