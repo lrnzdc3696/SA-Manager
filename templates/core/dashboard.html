@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block content %}
 <div class="dashboard">
   <form method="get" action="{% url 'patients:list' %}" class="search-bar-wrap">
@@ -11,14 +12,14 @@
   </form>
 
   <div class="cards-grid">
-    <a href="{% url 'patients:file_out_list' %}?when=today" class="card card-link">
-      <div class="card-label">Today's Patient Count</div>
-      <div class="card-value">{{ filed_out_today_count }}</div>
+    <a href="{% url 'patients:list' %}?registered_today=1" class="card card-link">
+      <div class="card-label">Registered Today</div>
+      <div class="card-value">{{ registered_today_count }}</div>
     </a>
 
-    <a href="{% url 'patients:file_out_list' %}?when=prior" class="card card-link">
-      <div class="card-label">For Filing</div>
-      <div class="card-value">{{ for_filing_count }}</div>
+    <a href="{% url 'patients:list' %}" class="card card-link">
+      <div class="card-label">Number of Patient Records</div>
+      <div class="card-value">{{ total_patients }}</div>
     </a>
 
     {% if highest_patient %}
@@ -33,54 +34,82 @@
       </div>
     {% endif %}
 
-    <a href="{% url 'patients:list' %}" class="card card-link">
-      <div class="card-label">Number of Patient Records</div>
-      <div class="card-value">{{ total_patients }}</div>
+    <a href="{% url 'ua:list' %}" class="card card-link">
+      <div class="card-label">UA Results</div>
+      <div class="card-value">{{ total_ua }}</div>
+    </a>
+
+    <a href="{% url 'xray:list' %}" class="card card-link">
+      <div class="card-label">X-ray Results</div>
+      <div class="card-value">{{ total_xray }}</div>
     </a>
   </div>
 
-  <div class="dashboard-sections">
-    <section class="panel">
-      <h2>Recent Activity</h2>
-      {% if recent_activity %}
-        <ul style="list-style:none; padding:0; margin:0; font-size:0.85rem;">
-          {% for log in recent_activity %}
-          <li style="padding:6px 0; border-bottom:1px solid var(--border);">
-            <span class="muted">{{ log.timestamp|date:"M d, H:i" }}</span> —
-            {{ log.user|default:"staff" }} {{ log.action }} {{ log.module }}
-          </li>
-          {% empty %}
-          <li class="muted">No activity yet.</li>
+  <div class="chart-grid">
+    <section class="panel full">
+      <h2>Monthly Activity (last 6 months)</h2>
+      <div class="chart-box"><canvas id="monthlyChart" role="img" aria-label="Patients, UA results and X-ray results per month"></canvas></div>
+      <details class="chart-table">
+        <summary>View as table</summary>
+        <table>
+          <tr><th>Month</th><th>Patients</th><th>UA</th><th>X-ray</th></tr>
+          {% for month, patients, ua, xray in monthly_rows %}
+          <tr><td>{{ month }}</td><td>{{ patients }}</td><td>{{ ua }}</td><td>{{ xray }}</td></tr>
           {% endfor %}
-        </ul>
-        <a href="{% url 'core:activity_log' %}" class="muted-link">View full log &rarr;</a>
-      {% else %}
-        <p class="muted">No activity yet.</p>
-      {% endif %}
+        </table>
+      </details>
     </section>
 
     <section class="panel">
-      <h2>Recent Generated Reports</h2>
-      {% if recent_reports %}
-        <ul style="list-style:none; padding:0; margin:0; font-size:0.85rem;">
-          {% for row in recent_reports %}
-          <li style="padding:6px 0; border-bottom:1px solid var(--border);">
-            <span class="badge {% if row.kind == 'UA' %}badge-ok{% else %}badge-warning{% endif %}">{{ row.kind }}</span>
-            {% if row.kind == "UA" %}
-              <a href="{% url 'ua:detail' row.obj.pk %}">{{ row.obj.patient.name|default:row.obj.name }}</a>
-            {% else %}
-              <a href="{% url 'xray:detail' row.obj.pk %}">{{ row.obj.patient.name|default:row.obj.sname }}</a>
-            {% endif %}
-            <span class="muted">— {{ row.obj.created_at|date:"M d, H:i" }}</span>
-          </li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <p class="muted">No reports generated yet.</p>
-      {% endif %}
+      <h2>Patients by Sex</h2>
+      <div class="chart-box"><canvas id="sexChart" role="img" aria-label="Patients by sex"></canvas></div>
+      <details class="chart-table">
+        <summary>View as table</summary>
+        <table>
+          {% for label, count in sex_rows %}<tr><td>{{ label }}</td><td>{{ count }}</td></tr>{% endfor %}
+        </table>
+      </details>
     </section>
 
     <section class="panel">
+      <h2>Reports by Type</h2>
+      <div class="chart-box"><canvas id="reportChart" role="img" aria-label="UA results compared with X-ray results"></canvas></div>
+      <details class="chart-table">
+        <summary>View as table</summary>
+        <table>
+          <tr><td>UA</td><td>{{ total_ua }}</td></tr>
+          <tr><td>X-ray</td><td>{{ total_xray }}</td></tr>
+        </table>
+      </details>
+    </section>
+
+    <section class="panel">
+      <h2>Patients by Age Group</h2>
+      <div class="chart-box"><canvas id="ageChart" role="img" aria-label="Patients by age group"></canvas></div>
+      <details class="chart-table">
+        <summary>View as table</summary>
+        <table>
+          {% for label, count in age_rows %}<tr><td>{{ label }}</td><td>{{ count }}</td></tr>{% endfor %}
+        </table>
+      </details>
+    </section>
+
+    <section class="panel">
+      <h2>UA Workload by Doctor</h2>
+      {% if doctor_workload %}
+        <div class="chart-box"><canvas id="doctorChart" role="img" aria-label="UA results per requesting physician"></canvas></div>
+        <details class="chart-table">
+          <summary>View as table</summary>
+          <table>
+            {% for row in doctor_workload %}<tr><td>{{ row.requesting_physician__name }}</td><td>{{ row.total }}</td></tr>{% endfor %}
+          </table>
+        </details>
+      {% else %}
+        <p class="muted">No UA results linked to a physician yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel full">
       <h2>System Status</h2>
       <ul style="list-style:none; padding:0; margin:0; font-size:0.85rem;">
         <li style="padding:6px 0; border-bottom:1px solid var(--border);">
@@ -106,4 +135,8 @@
     </section>
   </div>
 </div>
+
+{{ chart_data|json_script:"chart-data" }}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/dashboard.js' %}"></script>
 {% endblock %}

@@ -14,15 +14,17 @@ from .models import Doctor
 class ModeSwitchingTests(TestCase):
     def test_default_is_staff_mode(self):
         resp = self.client.get(reverse("core:dashboard"))
-        self.assertContains(resp, "DARK")  # sanity: page renders at all
+        self.assertContains(resp, 'id="themeSelect"')  # sanity: page renders at all
         # No admin-only links should appear for an anonymous session.
         self.assertNotContains(resp, reverse("core:trash"))
+        self.assertNotContains(resp, reverse("backups:list"))
 
     def test_login_switches_to_admin_mode(self):
         User.objects.create_superuser("admin", "admin@example.com", "password123")
         self.client.login(username="admin", password="password123")
-        resp = self.client.get(reverse("core:dashboard"))
+        resp = self.client.get(reverse("settings_app:index"))
         self.assertContains(resp, reverse("core:trash"))
+        self.assertContains(resp, reverse("backups:list"))
 
 
 class AdminRequiredDecoratorTests(TestCase):

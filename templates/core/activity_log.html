@@ -1,10 +1,7 @@
 {% extends "base.html" %}
 {% load patient_extras %}
 {% block content %}
-<div class="page-header">
-  <h1>Activity Log</h1>
-  <a href="{% url 'core:trash' %}" class="btn-secondary">Trash</a>
-</div>
+<h1>Activity Log</h1>
 <p class="muted">Tracks deletes, restores, and changes to settings, doctors, users, and backups.</p>
 
 <table class="data-table">

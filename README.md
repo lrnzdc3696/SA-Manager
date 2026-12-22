@@ -9,8 +9,9 @@
 * 🩺 Automated UA report generation
 * 🤖 AI-assisted X-ray report correction (Grok API)
 * 📄 Printable reports with PDF export
-* 📁 Physical file tracking (File In / File Out)
 * 🔍 Fast patient search and sorting
+* 📊 Dashboard analytics charts
+* 🎨 Light, dark and Linux-rice themes
 * 💾 Database backup and restore
 * 🗑️ Trash system for recoverable deletions
 * 🔐 Role-based permissions (Staff & Admin)
@@ -35,7 +36,6 @@
 
 * Audit logs
 * Activity history
-* Analytics dashboard
 * Additional report templates
 * Enhanced local network deployment
 * More AI-assisted workflow features

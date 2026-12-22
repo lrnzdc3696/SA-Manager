@@ -11,13 +11,16 @@ from django.shortcuts import render, redirect, get_object_or_404
 from .models import BackupRecord
 from .services import create_backup_file
 from apps.core.models import log_action
+from apps.accounts.decorators import admin_required
 
 
+@admin_required
 def backup_list(request):
     backups = BackupRecord.objects.all()
     return render(request, "backups/list.html", {"backups": backups})
 
 
+@admin_required
 def backup_create(request):
     if request.method != "POST":
         return redirect("backups:list")
@@ -29,6 +32,7 @@ def backup_create(request):
     return redirect("backups:list")
 
 
+@admin_required
 def backup_download(request, pk):
     record = get_object_or_404(BackupRecord, pk=pk)
     try:
@@ -41,6 +45,7 @@ def backup_download(request, pk):
         return redirect("backups:list")
 
 
+@admin_required
 def backup_restore(request):
     """
     Loads a previously-downloaded backup .zip back into the database.
@@ -68,7 +73,9 @@ def backup_restore(request):
                 tmp.write(data_json)
                 tmp_path = tmp.name
 
-            management.call_command("loaddata", tmp_path)
+            # ignorenonexistent: older backups still carry fields that have since
+            # been removed from the models; skip those instead of failing.
+            management.call_command("loaddata", tmp_path, ignorenonexistent=True)
             log_action(request, "restore", "Backup", uploaded.name)
             messages.success(request, "Backup restored successfully.")
         except (zipfile.BadZipFile, KeyError) as exc:

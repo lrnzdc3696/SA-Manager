@@ -26,7 +26,7 @@ def url_replace(request, **kwargs):
 def render_pagination(context, page_obj, ajax=True):
     """
     Reusable, windowed pagination control (1 ... 4 5 [6] 7 8 ... 42) used by
-    every list page (patients, file-out, and future UA/X-ray lists). Preserves
+    every list page (patients, UA, X-ray). Preserves
     all current query params except `page`. `ajax=True` marks the links with
     class="ajax-link" so pages using the dynamic-search JS intercept clicks
     instead of doing a full page reload.

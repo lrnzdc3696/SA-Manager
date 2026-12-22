@@ -5,6 +5,7 @@
 </div>
 
 <form method="get" id="search-form" class="filter-bar">
+  {% csrf_token %}
   <div class="unified-search">
     <button type="submit" class="search-icon-btn" title="Search">
       {% include "partials/icon_search.html" %}
@@ -12,13 +13,6 @@
     <input type="text" name="q" id="search-input" value="{{ raw_query }}" autocomplete="off"
            placeholder="Search by name, code, or range (e.g. 2600-2700)...">
     {% if raw_query %}<button type="button" id="clear-search" class="clear-btn" title="Clear">&times;</button>{% endif %}
-    <span class="unified-divider"></span>
-    <select name="status" id="status-filter" title="Filter by file status">
-      <option value="" {% if not status_filter %}selected{% endif %}>All statuses</option>
-      <option value="in" {% if status_filter == "in" %}selected{% endif %}>File In</option>
-      <option value="out" {% if status_filter == "out" %}selected{% endif %}>File Out</option>
-      <option value="missing" {% if status_filter == "missing" %}selected{% endif %}>Missing</option>
-    </select>
   </div>
   <input type="hidden" name="sort" id="sort-hidden" value="{{ sort_key }}">
   <input type="hidden" name="registered_today" id="registered-today-hidden" value="{% if registered_today %}1{% endif %}">
@@ -36,14 +30,12 @@
 const resultsContainer = document.getElementById("results-container");
 const searchForm = document.getElementById("search-form");
 const searchInput = document.getElementById("search-input");
-const statusFilter = document.getElementById("status-filter");
 const sortHidden = document.getElementById("sort-hidden");
 const listUrl = "{% url 'patients:list' %}";
 
 function buildUrl() {
   const params = new URLSearchParams();
   if (searchInput.value.trim()) params.set("q", searchInput.value.trim());
-  if (statusFilter.value) params.set("status", statusFilter.value);
   if (sortHidden.value) params.set("sort", sortHidden.value);
   const regToday = document.getElementById("registered-today-hidden").value;
   if (regToday) params.set("registered_today", regToday);
@@ -65,7 +57,6 @@ searchInput.addEventListener("input", () => {
   clearTimeout(debounceTimer);
   debounceTimer = setTimeout(performSearch, 300);
 });
-statusFilter.addEventListener("change", performSearch);
 
 document.addEventListener("click", (e) => {
   if (e.target && e.target.id === "clear-search") {
@@ -96,26 +87,35 @@ async function postJSON(url) {
   return resp.json();
 }
 
+async function copyToClipboard(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+
+  try {
+    document.execCommand("copy");
+  } finally {
+    document.body.removeChild(textarea);
+  }
+}
+
 function bindResultEvents() {
   resultsContainer.querySelectorAll(".copy-only").forEach(btn => {
     btn.addEventListener("click", async () => {
       const data = await postJSON(btn.dataset.url);
       if (data.ok) {
-        await navigator.clipboard.writeText(data.clipboard_text);
+        await copyToClipboard(data.clipboard_text);
         showToast("Copied to clipboard.");
-      }
-    });
-  });
-
-  resultsContainer.querySelectorAll(".copy-file-out").forEach(btn => {
-    btn.addEventListener("click", async () => {
-      const data = await postJSON(btn.dataset.url);
-      if (data.ok) {
-        await navigator.clipboard.writeText(data.clipboard_text);
-        const row = btn.closest("tr");
-        row.querySelector(".status-cell").innerHTML =
-          '<span class="badge badge-danger">' + data.file_status_label + '</span>';
-        showToast("Copied to clipboard and marked as filed out.");
       }
     });
   });

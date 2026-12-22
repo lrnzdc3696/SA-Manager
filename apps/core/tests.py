@@ -1,36 +1,32 @@
 """
-Coverage for the Core app: dashboard counts, the Trash aggregator view,
+Coverage for the Core app: dashboard data, the Trash aggregator view,
 and the AuditLog helper.
 
 Run with: python manage.py test apps.core
 """
-from datetime import timedelta
+from datetime import date
 
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
-from django.utils import timezone
 
 from apps.patients.models import Patient
 from .models import AuditLog, log_action
 
 
-class DashboardCountTests(TestCase):
-    def test_filed_out_today_vs_for_filing_split(self):
-        now = timezone.now()
-        today_patient = Patient.objects.create(code=7000, name="Filed Today", sex="M")
-        today_patient.file_status = "out"
-        today_patient.status_changed_at = now
-        today_patient.save()
-
-        older_patient = Patient.objects.create(code=7001, name="Filed Earlier", sex="F")
-        older_patient.file_status = "out"
-        older_patient.status_changed_at = now - timedelta(days=3)
-        older_patient.save()
+class DashboardTests(TestCase):
+    def test_counts_and_chart_data(self):
+        Patient.objects.create(code=7000, name="Adult", sex="M", birthday=date(1990, 1, 1))
+        Patient.objects.create(code=7001, name="Unknown Age", sex="F")
 
         resp = self.client.get(reverse("core:dashboard"))
-        self.assertEqual(resp.context["filed_out_today_count"], 1)
-        self.assertEqual(resp.context["for_filing_count"], 1)
+
+        self.assertEqual(resp.context["registered_today_count"], 2)
+        charts = resp.context["chart_data"]
+        self.assertEqual(charts["sex"]["values"], [1, 1, 0])
+        self.assertEqual(sum(charts["ages"]["values"]), 2)
+        self.assertEqual(charts["ages"]["values"][-1], 1)
+        self.assertEqual(charts["monthly"]["patients"][-1], 2)
 
 
 class AuditLogTests(TestCase):
@@ -52,6 +48,12 @@ class TrashViewPermissionTests(TestCase):
     def test_staff_mode_blocked_from_trash(self):
         resp = self.client.get(reverse("core:trash"))
         self.assertEqual(resp.status_code, 302)
+
+    def test_staff_mode_blocked_from_backups(self):
+        resp = self.client.get(reverse("backups:list"))
+        self.assertEqual(resp.status_code, 302)
+        resp = self.client.post(reverse("backups:create"))
+        self.assertIn(reverse("accounts:login"), resp.url)
 
     def test_admin_mode_sees_deleted_records(self):
         patient = Patient.objects.create(code=7003, name="In Trash", sex="F")

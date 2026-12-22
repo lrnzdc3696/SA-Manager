@@ -9,10 +9,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/base.css' %}">
+  <link rel="stylesheet" href="{% static 'css/themes.css' %}">
   <script>
-    // Applied before paint so there's no light->dark flash on load.
+    // Applied before paint so there's no flash of the wrong theme on load.
     (function () {
-      const saved = localStorage.getItem("sa_theme") || "dark";
+      let saved = "dark";
+      try { saved = localStorage.getItem("sa_theme") || saved; } catch (e) {}
       document.documentElement.setAttribute("data-theme", saved);
     })();
   </script>
@@ -24,24 +26,29 @@
     <nav class="topbar-nav">
       <a class="topbar-link" href="{% url 'core:dashboard' %}">Dashboard</a>
       <a class="topbar-link" href="{% url 'patients:list' %}">Patients</a>
-      <a class="topbar-link" href="{% url 'patients:file_out_list' %}">File Out</a>
       <a class="topbar-link" href="{% url 'ua:list' %}">UA Results</a>
       <a class="topbar-link" href="{% url 'xray:list' %}">X-Ray Results</a>
-      <a class="topbar-link" href="{% url 'backups:list' %}">Backups</a>
       <a class="topbar-link" href="{% url 'core:activity_log' %}">Activity</a>
-      <a class="topbar-link" href="{% url 'core:analytics' %}">Analytics</a>
       <a class="topbar-link {% if not is_admin_mode %}topbar-locked{% endif %}" href="{% url 'settings_app:index' %}"
          {% if not is_admin_mode %}title="Admin login required"{% endif %}>
         Settings {% if not is_admin_mode %}{% include "partials/icon_lock.html" %}{% endif %}
       </a>
-      <a class="topbar-link {% if not is_admin_mode %}topbar-locked{% endif %}" href="{% url 'core:trash' %}"
-         {% if not is_admin_mode %}title="Admin login required"{% endif %}>
-        Trash {% if not is_admin_mode %}{% include "partials/icon_lock.html" %}{% endif %}
-      </a>
-      <button type="button" class="theme-toggle" id="themeToggle" title="Toggle light/dark theme">
-        <span class="theme-icon" id="themeIcon">&#9789;</span>
-        <span id="themeLabel">DARK</span>
-      </button>
+      <select class="theme-select" id="themeSelect" aria-label="Theme" title="Theme">
+        <optgroup label="Standard">
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </optgroup>
+        <optgroup label="Linux ricing">
+          <option value="catppuccin">Catppuccin Mocha</option>
+          <option value="gruvbox">Gruvbox</option>
+          <option value="nord">Nord</option>
+          <option value="dracula">Dracula</option>
+          <option value="tokyonight">Tokyo Night</option>
+          <option value="rosepine">Rosé Pine</option>
+          <option value="everforest">Everforest</option>
+          <option value="solarized">Solarized Dark</option>
+        </optgroup>
+      </select>
     </nav>
   </header>
 
@@ -82,24 +89,17 @@
       return document.cookie.split("; ").find(r => r.startsWith("csrftoken="))?.split("=")[1];
     }
 
-    // Theme toggle
+    // Theme dropdown
     (function () {
       const root = document.documentElement;
-      const toggle = document.getElementById("themeToggle");
-      const icon = document.getElementById("themeIcon");
-      const label = document.getElementById("themeLabel");
+      const select = document.getElementById("themeSelect");
+      select.value = root.getAttribute("data-theme");
+      if (!select.value) select.value = "dark";
 
-      function reflect(theme) {
-        icon.innerHTML = theme === "dark" ? "&#9789;" : "&#9788;";
-        label.textContent = theme === "dark" ? "DARK" : "LIGHT";
-      }
-      reflect(root.getAttribute("data-theme") || "dark");
-
-      toggle.addEventListener("click", () => {
-        const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-        root.setAttribute("data-theme", next);
-        localStorage.setItem("sa_theme", next);
-        reflect(next);
+      select.addEventListener("change", () => {
+        root.setAttribute("data-theme", select.value);
+        try { localStorage.setItem("sa_theme", select.value); } catch (e) {}
+        document.dispatchEvent(new Event("themechange"));
       });
     })();
   </script>

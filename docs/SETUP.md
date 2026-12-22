@@ -9,17 +9,15 @@
 - Core app: soft-delete + timestamp mixins shared by every record model
 - Accounts app: Staff Mode (default, no login) / Admin Mode (login) via `ModeMiddleware`, plus the admin-manageable `Doctor` model
 - Models: `Patient`, `UAResult`, `XRayResult`, `XRayShortcut`, `Abbreviation`, `SystemSettings`, `BackupRecord`
-- Dashboard with live, clickable counts (patient records, latest code, file-out count, today's registrations)
+- Dashboard with live, clickable counts (patient records, latest code, today's registrations)
 - Base template + login page using the SA Systems color palette
 - **Phase 3 — Patient management:**
   - Patient CRUD (create/view/edit/soft-delete), only Name + Code required
   - Unified search box: partial name/code match, or type a code range like `2600-2700` directly
   - Sorting: code asc/desc, name, date registered — with pagination
-  - Icon-based row actions: View / Edit / Print / Copy / Copy & File Out / Delete (UA and X-ray icons are placeholders until Phases 4–5)
+  - Icon-based row actions: View / Edit / Print / Copy / Delete (UA and X-ray icons are placeholders until Phases 4–5)
   - Print-friendly patient page (auto-opens the browser print dialog)
-  - File Out page listing patients with `file_status = "out"`, with a "Mark Returned" action
   - Copy: copies raw Code / Name / Birthday to the clipboard (no labels)
-  - Copy & File Out: same copy, plus sets `file_status = "out"`
   - Toast notifications (bottom-right) instead of browser `alert()` popups
   - Batch Create testing tool at `/patients/batch-create/` — paste a JSON array of patient dicts, get a per-row success/failure report. Dev convenience, not gated behind Admin Mode — flag if you'd like that restricted before real clinic use.
 
@@ -36,25 +34,17 @@ Python syntax checks only (`python -m py_compile` on every file) — not a live
 anything odd — you've already caught two real bugs this way (the CORS fix, and the
 overly-strict search), much appreciated.
 
-## Migration note (important)
-Two rounds of model changes have landed:
-1. `birthday` is now optional; `contact_number` validates digits-only; `sex` is now optional.
-2. `file_out` (boolean) was replaced by `file_status` (choices: `in` / `out` / `missing`,
-   default `in`), and `file_out_at` was renamed to `status_changed_at`.
+## Migrations
 
-Run:
+Run this after updating the code:
 ```
-python manage.py makemigrations
 python manage.py migrate
 ```
-If Django asks for a one-off default when migrating existing rows for `file_status`,
-answer with `'in'` (File In).
 
 ## Latest UI/UX refactor round
 - Magnifying-glass icon is a real submit button in the search bar (dashboard + patient list)
 - Dashboard labels renamed: "Total Patient Records" → "Number of Patient Records"; "Highest Patient Code" → "Latest Record Code"
 - Admin access moved to the "by Engr. Inigo" footer text (click it to log in/out) — no separate button
-- File status is tri-state now (File In / File Out / Missing); editable on the patient edit form. "Missing" has no dedicated one-click action yet — say the word if you want one
 - Actions are icon buttons with hover tooltips instead of plain text links
 - Patient detail page header now reads "Code — Name"; Age is its own field, separate from Birthday
 - New patient form order: Name, Code, Birthday, Sex first, then the rest — Tab/Enter flows naturally
@@ -63,27 +53,24 @@ answer with `'in'` (File In).
 ## Round 3 refactor (this update)
 - **Admin access** → footer text now links straight to `/django-admin/` (Django's built-in admin), not the custom login page.
 - **Copy format changed** to `CODE␠␠␠␠␠␠NAME␠␠␠␠YYYY-M-D` (6 spaces, then 4 spaces, non-zero-padded date) — matches your example exactly. Flag it if the written "yyyy/mm/dd" wording was meant literally instead (slashes, zero-padded) rather than the example.
-- **Every list** (Patients, File Out) now shows View + Copy actions at minimum.
-- **Patient list row actions** no longer include Edit/Delete/Print — those moved to the patient detail page's header, alongside new Copy and Copy & File Out buttons there too.
+- **Every list** (Patients) now shows View + Copy actions at minimum.
+- **Patient list row actions** no longer include Edit/Delete/Print — those moved to the patient detail page's header, alongside a Copy button.
 - **UA action icon** is now a vial; **X-ray action icon** is now a bone (both still placeholders until Phases 4–5).
 - **Toast position**: already top-center from the prior round — left as-is since that's one of the two options you offered.
 - **Patient form**: "Show more fields" toggle hides Contact Number / Address / Email / Occupation by default; Address is now a resizable textarea; a "Save & Add Another" button sits next to "Create Patient" for fast sequential entry.
-- **Search overhaul**: Code / Name / Birthday column headers are now clickable sort toggles (with arrow indicators), a Status filter dropdown (All/In/Out/Missing) sits next to the search box, and typing in the search box live-updates the results via AJAX (300ms debounce) — no page reload, and the URL still updates so results are shareable/bookmarkable.
+- **Search overhaul**: Code / Name / Birthday column headers are now clickable sort toggles (with arrow indicators), and typing in the search box live-updates the results via AJAX (300ms debounce) — no page reload, and the URL still updates so results are shareable/bookmarkable.
 - **Batch Create** now accepts a `.txt`/`.csv` file with pipe-delimited rows (`CODE|Name|MM/DD/YYYY|Sex`), in addition to the existing JSON paste option.
 
 ## Round 4 — general refactors + Phase 4 (UA module)
 
 ### General refactors
-- **Sorting/filtering generalized**: File Out list now has the same sortable
-  column headers (Code, Name, Birthday, Date Filed Out) and dynamic/live
-  search as the patient list.
 - **Civil Status** moved into the "Show more fields" group on the patient form.
 - **Batch upload status**: results now show a summary banner ("Processed N
   row(s): X created, Y failed") above the per-row table, and the submit
   button shows "Processing…" while the request is in flight.
 - **Better pagination**: replaced the plain "Page X of Y" text with a proper
   windowed control (1 … 4 5 [6] 7 8 … 42, Prev/Next, total count) — reused
-  across the patient list, File Out list, and the new UA list.
+  across the patient list and the UA list.
 
 ### Phase 4 — UA Results (new)
 - Full CRUD at `/ua/` — list (searchable/paginated), create, edit, detail,
@@ -169,12 +156,6 @@ No model/migration changes this round — purely the PDF engine and template.
 
 ## Round 6 — dashboard semantics + batch-create polish
 
-- **Dashboard card order**: Today's Patient Count, For Filing, Latest Record Code, Number of Patient Records.
-- **Redefined**: "Today's Patient Count" now means files filed **out today**
-  (`file_status="out"` and `status_changed_at` is today) — not patients
-  registered today. "Current File-Out Count" is renamed **"For Filing"** and
-  now means files still out that were filed out **before** today. Both link
-  to the File Out page pre-filtered accordingly (`?when=today` / `?when=prior`).
 - **Batch Create** is now a real toolbar button (with an upload icon) next to
   "+ New Patient" on the patient list, instead of a small muted text link.
 - **Batch upload loading state**: submitting either batch-create form now
@@ -257,8 +238,7 @@ the new one only in `SystemSettings` (encrypted at rest), not in source.
 
 ## Roadmap — what's left from the original spec
 
-**Built so far:** Patients (CRUD, search/sort/filter, file-out tracking,
-batch import), UA Results (CRUD, PDF, dropdown-driven fields, patient
+**Built so far:** Patients (CRUD, search/sort/filter, batch import), UA Results (CRUD, PDF, dropdown-driven fields, patient
 autofill), X-ray Results (batch paste-and-parse via Groq, overlay PDF,
 grouped view, optional linking), Admin Settings, dashboard, Staff/Admin mode.
 

@@ -17,12 +17,6 @@ class Patient(TimestampMixin, SoftDeleteMixin, models.Model):
         ("widowed", "Widowed"),
         ("separated", "Separated"),
     ]
-    FILE_STATUS_CHOICES = [
-        ("in", "File In"),
-        ("out", "File Out"),
-        ("missing", "Missing"),
-    ]
-
     # Manually entered by staff, not auto-generated (per spec: e.g. 260, 4650)
     # Required.
     code = models.IntegerField(unique=True, db_index=True)
@@ -42,23 +36,11 @@ class Patient(TimestampMixin, SoftDeleteMixin, models.Model):
     civil_status = models.CharField(max_length=20, choices=CIVIL_STATUS_CHOICES, blank=True)
     date_registered = models.DateField(auto_now_add=True)
 
-    # Tri-state physical file status (replaces the old file_out boolean).
-    file_status = models.CharField(max_length=10, choices=FILE_STATUS_CHOICES, default="in")
-    status_changed_at = models.DateTimeField(null=True, blank=True)
-
     class Meta:
         ordering = ["code"]
 
     def __str__(self):
         return f"{self.code} - {self.name}"
-
-    @property
-    def is_file_out(self) -> bool:
-        return self.file_status == "out"
-
-    @property
-    def is_missing(self) -> bool:
-        return self.file_status == "missing"
 
     @property
     def age(self):

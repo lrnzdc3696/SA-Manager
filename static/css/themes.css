@@ -1,0 +1,301 @@
+/* Theme list: Light and Dark live in base.css; the rest are Linux "ricing"
+   palettes. To add one, copy a block and add an <option> in base.html. */
+:root {
+  --chart-1: #3987e5;
+  --chart-2: #199e70;
+  --chart-3: #c98500;
+}
+
+:root[data-theme="light"] {
+  --chart-1: #2a78d6;
+  --chart-2: #1baa74;
+  --chart-3: #c98500;
+}
+
+:root[data-theme="catppuccin"] {
+  --navy: #45475a;
+  --blue: #74c7ec;
+  --accent: #89b4fa;
+  --light-blue: #2d334b;
+  --green: #a6e3a1;
+  --green-light: #313a3e;
+  --red: #f38ba8;
+  --red-light: #3c2d3f;
+  --purple: #cba6f7;
+  --amber: #f9e2af;
+  --amber-light: #3d3940;
+  --bg: #181825;
+  --surface: #1e1e2e;
+  --surface2: #262637;
+  --border: #45475a;
+  --text: #cdd6f4;
+  --text2: #bac2de;
+  --muted: #9399b2;
+  --topbar-bg: #11111b;
+  --topbar-text: #9399b2;
+  --header-text: #cdd6f4;
+  --card-bg: #1e1e2e;
+  --card-header-bg: #11111b;
+  --input-bg: #262637;
+  --input-focus-bg: #1e1e2e;
+  --tab-active-bg: #89b4fa;
+  --tab-active-color: #11111b;
+  --tab-bg: #1e1e2e;
+  --on-accent: #11111b;
+  --chart-1: #4a86e8;
+  --chart-2: #40994a;
+  --chart-3: #d0679d;
+  color-scheme: dark;
+}
+
+:root[data-theme="gruvbox"] {
+  --navy: #504945;
+  --blue: #fe8019;
+  --accent: #fabd2f;
+  --light-blue: #453d29;
+  --green: #b8bb26;
+  --green-light: #3c3d28;
+  --red: #fb4934;
+  --red-light: #462d2a;
+  --purple: #d3869b;
+  --amber: #fe8019;
+  --amber-light: #463426;
+  --bg: #1d2021;
+  --surface: #282828;
+  --surface2: #32302f;
+  --border: #504945;
+  --text: #ebdbb2;
+  --text2: #d5c4a1;
+  --muted: #a89984;
+  --topbar-bg: #1d2021;
+  --topbar-text: #a89984;
+  --header-text: #ebdbb2;
+  --card-bg: #282828;
+  --card-header-bg: #1d2021;
+  --input-bg: #32302f;
+  --input-focus-bg: #282828;
+  --tab-active-bg: #fabd2f;
+  --tab-active-color: #1d2021;
+  --tab-bg: #282828;
+  --on-accent: #1d2021;
+  --chart-1: #b57f00;
+  --chart-2: #0093b0;
+  --chart-3: #d65d5d;
+  color-scheme: dark;
+}
+
+:root[data-theme="nord"] {
+  --navy: #4c566a;
+  --blue: #81a1c1;
+  --accent: #88c0d0;
+  --light-blue: #465464;
+  --green: #a3be8c;
+  --green-light: #4a535a;
+  --red: #e8939b;
+  --red-light: #534d5c;
+  --purple: #c3a0bd;
+  --amber: #ebcb8b;
+  --amber-light: #54555a;
+  --bg: #2e3440;
+  --surface: #3b4252;
+  --surface2: #434c5e;
+  --border: #4c566a;
+  --text: #eceff4;
+  --text2: #e5e9f0;
+  --muted: #aeb9cc;
+  --topbar-bg: #272c36;
+  --topbar-text: #aeb9cc;
+  --header-text: #eceff4;
+  --card-bg: #3b4252;
+  --card-header-bg: #272c36;
+  --input-bg: #434c5e;
+  --input-focus-bg: #3b4252;
+  --tab-active-bg: #88c0d0;
+  --tab-active-color: #2e3440;
+  --tab-bg: #3b4252;
+  --on-accent: #2e3440;
+  --chart-1: #4a94d0;
+  --chart-2: #b8803a;
+  --chart-3: #b05fc0;
+  color-scheme: dark;
+}
+
+:root[data-theme="dracula"] {
+  --navy: #44475a;
+  --blue: #ff79c6;
+  --accent: #bd93f9;
+  --light-blue: #3d3951;
+  --green: #50fa7b;
+  --green-light: #2e4740;
+  --red: #ff6e6e;
+  --red-light: #46343e;
+  --purple: #ff79c6;
+  --amber: #f1fa8c;
+  --amber-light: #444742;
+  --bg: #21222c;
+  --surface: #282a36;
+  --surface2: #303241;
+  --border: #44475a;
+  --text: #f8f8f2;
+  --text2: #e2e2dc;
+  --muted: #98a2c7;
+  --topbar-bg: #191a21;
+  --topbar-text: #98a2c7;
+  --header-text: #f8f8f2;
+  --card-bg: #282a36;
+  --card-header-bg: #191a21;
+  --input-bg: #303241;
+  --input-focus-bg: #282a36;
+  --tab-active-bg: #bd93f9;
+  --tab-active-color: #21222c;
+  --tab-bg: #282a36;
+  --on-accent: #21222c;
+  --chart-1: #9a6ee8;
+  --chart-2: #1fa352;
+  --chart-3: #d4589c;
+  color-scheme: dark;
+}
+
+:root[data-theme="tokyonight"] {
+  --navy: #3b4261;
+  --blue: #7dcfff;
+  --accent: #7aa2f7;
+  --light-blue: #272e43;
+  --green: #9ece6a;
+  --green-light: #2c3430;
+  --red: #f7768e;
+  --red-light: #392835;
+  --purple: #bb9af7;
+  --amber: #e0af68;
+  --amber-light: #36302f;
+  --bg: #16161e;
+  --surface: #1a1b26;
+  --surface2: #24283b;
+  --border: #3b4261;
+  --text: #c0caf5;
+  --text2: #a9b1d6;
+  --muted: #8089b3;
+  --topbar-bg: #101014;
+  --topbar-text: #8089b3;
+  --header-text: #c0caf5;
+  --card-bg: #1a1b26;
+  --card-header-bg: #101014;
+  --input-bg: #24283b;
+  --input-focus-bg: #1a1b26;
+  --tab-active-bg: #7aa2f7;
+  --tab-active-color: #16161e;
+  --tab-bg: #1a1b26;
+  --on-accent: #16161e;
+  --chart-1: #4f7fe0;
+  --chart-2: #3f9e4a;
+  --chart-3: #d15a98;
+  color-scheme: dark;
+}
+
+:root[data-theme="rosepine"] {
+  --navy: #403d52;
+  --blue: #ebbcba;
+  --accent: #c4a7e7;
+  --light-blue: #363048;
+  --green: #9ccfd8;
+  --green-light: #303646;
+  --red: #eb6f92;
+  --red-light: #3c283c;
+  --purple: #c4a7e7;
+  --amber: #f6c177;
+  --amber-light: #3d3438;
+  --bg: #191724;
+  --surface: #1f1d2e;
+  --surface2: #26233a;
+  --border: #403d52;
+  --text: #e0def4;
+  --text2: #c5c2dc;
+  --muted: #908caa;
+  --topbar-bg: #12101b;
+  --topbar-text: #908caa;
+  --header-text: #e0def4;
+  --card-bg: #1f1d2e;
+  --card-header-bg: #12101b;
+  --input-bg: #26233a;
+  --input-focus-bg: #1f1d2e;
+  --tab-active-bg: #c4a7e7;
+  --tab-active-color: #191724;
+  --tab-bg: #1f1d2e;
+  --on-accent: #191724;
+  --chart-1: #9a75d0;
+  --chart-2: #b8862a;
+  --chart-3: #d4607f;
+  color-scheme: dark;
+}
+
+:root[data-theme="everforest"] {
+  --navy: #495156;
+  --blue: #83c092;
+  --accent: #a7c080;
+  --light-blue: #3f4b46;
+  --green: #a7c080;
+  --green-light: #3f4b46;
+  --red: #e67e80;
+  --red-light: #484246;
+  --purple: #d699b6;
+  --amber: #dbbc7f;
+  --amber-light: #464a45;
+  --bg: #272e33;
+  --surface: #2e383c;
+  --surface2: #374145;
+  --border: #495156;
+  --text: #d3c6aa;
+  --text2: #c5b99f;
+  --muted: #9da9a0;
+  --topbar-bg: #1e2326;
+  --topbar-text: #9da9a0;
+  --header-text: #d3c6aa;
+  --card-bg: #2e383c;
+  --card-header-bg: #1e2326;
+  --input-bg: #374145;
+  --input-focus-bg: #2e383c;
+  --tab-active-bg: #a7c080;
+  --tab-active-color: #272e33;
+  --tab-bg: #2e383c;
+  --on-accent: #272e33;
+  --chart-1: #6f9a20;
+  --chart-2: #1a95b8;
+  --chart-3: #d0639a;
+  color-scheme: dark;
+}
+
+:root[data-theme="solarized"] {
+  --navy: #1c5562;
+  --blue: #268bd2;
+  --accent: #3fa0dd;
+  --light-blue: #0f4558;
+  --green: #a3b300;
+  --green-light: #1d4839;
+  --red: #f0645f;
+  --red-light: #283c46;
+  --purple: #8f94dd;
+  --amber: #c99a00;
+  --amber-light: #224439;
+  --bg: #002b36;
+  --surface: #073642;
+  --surface2: #0a404e;
+  --border: #1c5562;
+  --text: #eee8d5;
+  --text2: #c8d1cf;
+  --muted: #93a1a1;
+  --topbar-bg: #00212b;
+  --topbar-text: #93a1a1;
+  --header-text: #eee8d5;
+  --card-bg: #073642;
+  --card-header-bg: #00212b;
+  --input-bg: #0a404e;
+  --input-focus-bg: #073642;
+  --tab-active-bg: #3fa0dd;
+  --tab-active-color: #002b36;
+  --tab-bg: #073642;
+  --on-accent: #002b36;
+  --chart-1: #268bd2;
+  --chart-2: #859900;
+  --chart-3: #d33682;
+  color-scheme: dark;
+}

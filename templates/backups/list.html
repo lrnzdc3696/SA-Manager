@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Backups</h1>
+{% include "partials/settings_tabs.html" %}
 <p class="muted">
   A backup bundles the patient database and generated PDF reports into one
   file you can move to another computer. Restoring is additive/overwriting by

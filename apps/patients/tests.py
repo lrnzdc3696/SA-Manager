@@ -1,11 +1,10 @@
 """
 Core coverage for the Patients app: model behavior (age calc, soft delete,
-code uniqueness), search/sort/filter on the list view, file-out workflow,
-and the Staff/Admin permission boundary on permanent delete.
+code uniqueness), search/sort/filter on the list view, and the Staff/Admin permission boundary on permanent delete.
 
 Run with: python manage.py test apps.patients
 """
-from datetime import date, timedelta
+from datetime import date
 
 from django.contrib.auth.models import User
 from django.test import TestCase
@@ -52,13 +51,6 @@ class PatientModelTests(TestCase):
             # DB-level unique constraint should still fire for a trashed code.
             Patient.objects.create(code=1005, name="Duplicate Code", sex="F")
 
-    def test_default_file_status_is_in(self):
-        patient = make_patient(1006, "Fresh Patient")
-        self.assertEqual(patient.file_status, "in")
-        self.assertFalse(patient.is_file_out)
-        self.assertFalse(patient.is_missing)
-
-
 class PatientSearchViewTests(TestCase):
     def setUp(self):
         make_patient(2600, "Alpha Test")
@@ -73,7 +65,7 @@ class PatientSearchViewTests(TestCase):
 
     def test_search_by_partial_name(self):
         resp = self.client.get(reverse("patients:list"), {"q": "alpha"})
-        self.assertContains(resp, "Alpha Test")
+        self.assertContains(resp, "<mark>Alpha</mark> Test")
         self.assertNotContains(resp, "Beta Sample")
 
     def test_code_range_search(self):
@@ -86,27 +78,6 @@ class PatientSearchViewTests(TestCase):
         resp = self.client.get(reverse("patients:list"), {"sort": "code_desc"})
         content = resp.content.decode()
         self.assertLess(content.index("Gamma Nine"), content.index("Beta Sample"))
-
-
-class FileOutWorkflowTests(TestCase):
-    def test_copy_and_file_out_flips_status(self):
-        patient = make_patient(3000, "File Out Candidate", birthday=date(1990, 5, 1))
-        resp = self.client.post(reverse("patients:copy_and_file_out", args=[patient.pk]))
-        self.assertEqual(resp.status_code, 200)
-        patient.refresh_from_db()
-        self.assertEqual(patient.file_status, "out")
-        self.assertIsNotNone(patient.status_changed_at)
-        # Clipboard payload should be raw values, no "Code:"/"Name:" labels.
-        data = resp.json()
-        self.assertNotIn("Code:", data["clipboard_text"])
-        self.assertIn("3000", data["clipboard_text"])
-
-    def test_file_out_return_marks_in(self):
-        patient = make_patient(3001, "Returning Patient", file_status="out")
-        resp = self.client.post(reverse("patients:file_out_return", args=[patient.pk]))
-        self.assertEqual(resp.status_code, 302)
-        patient.refresh_from_db()
-        self.assertEqual(patient.file_status, "in")
 
 
 class PermanentDeletePermissionTests(TestCase):

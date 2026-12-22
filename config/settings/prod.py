@@ -6,14 +6,14 @@ DEBUG = False
 # DB_ENGINE=sqlite (default) or postgres — SQLite is a perfectly fine choice
 # for a single-clinic deployment; switch to Postgres only if you outgrow it
 # (see docs/SETUP.md).
-if config("DB_ENGINE", default="sqlite") == "postgres":
+if config("DB_ENGINE") == "postgres":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
             "NAME": config("POSTGRES_DB"),
             "USER": config("POSTGRES_USER"),
             "PASSWORD": config("POSTGRES_PASSWORD"),
-            "HOST": config("POSTGRES_HOST", default="127.0.0.1"),
+            "HOST": config("POSTGRES_HOST"),
             "PORT": config("POSTGRES_PORT", default="5432"),
         }
     }

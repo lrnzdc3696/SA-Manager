@@ -11,7 +11,7 @@ urlpatterns = [
     path("ua/", include("apps.ua.urls")),
     path("xray/", include("apps.xray.urls")),
     path("settings/", include("apps.settings_app.urls")),
-    path("backups/", include("apps.backups.urls")),
+    path("settings/backups/", include("apps.backups.urls")),
     path("api/", include("apps.patients.api_urls")),
 ]
 

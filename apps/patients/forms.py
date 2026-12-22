@@ -10,7 +10,7 @@ class PatientForm(forms.ModelForm):
         fields = [
             "name", "code", "birthday", "sex",
             "civil_status", "contact_number", "address",
-            "email_address", "occupation", "file_status",
+            "email_address", "occupation",
         ]
         widgets = {
             "birthday": forms.DateInput(attrs={"type": "date"}),

@@ -38,7 +38,7 @@ def _build_sort_links(request, sort_key):
     """
     Builds a {column: {"url": ..., "arrow": "asc"|"desc"|None}} map used by
     the clickable column-header sort icons. Preserves every other query
-    param (q, status, registered_today) and resets page to 1.
+    param (q, registered_today) and resets page to 1.
     """
     links = {}
     for col, (asc_key, desc_key, _, _f) in SORT_COLUMNS.items():
@@ -63,8 +63,7 @@ def patient_list(request):
       ?q=                   partial match on name OR code (substring), OR a
                             code range typed directly as "2600-2700"
       ?sort=                 code_asc|code_desc|name_asc|name_desc|birthday_asc|birthday_desc
-      ?status=              "" | in | out | missing
-      ?registered_today=1   shortcut used by the dashboard's "Today's Patients" card
+      ?registered_today=1   shortcut used by the dashboard's "Registered Today" card
 
     Requests with X-Requested-With: XMLHttpRequest get back just the results
     partial (table + pagination), which powers dynamic/live search without a
@@ -72,7 +71,6 @@ def patient_list(request):
     """
     query = request.GET.get("q", "").strip()
     sort_key = request.GET.get("sort", "code_asc")
-    status_filter = request.GET.get("status", "").strip()
     registered_today = request.GET.get("registered_today") == "1"
 
     patients = Patient.objects.annotate(code_str=Cast("code", output_field=CharField()))
@@ -85,9 +83,6 @@ def patient_list(request):
         patients = patients.filter(code__gte=low, code__lte=high)
     elif query:
         patients = patients.filter(Q(code_str__icontains=query) | Q(name__icontains=query))
-
-    if status_filter in ("in", "out", "missing"):
-        patients = patients.filter(file_status=status_filter)
 
     if registered_today:
         patients = patients.filter(date_registered=timezone.localdate())
@@ -102,7 +97,6 @@ def patient_list(request):
         "query": query if not range_match else "",
         "raw_query": query,
         "sort_key": sort_key,
-        "status_filter": status_filter,
         "registered_today": registered_today,
         "sort_links": _build_sort_links(request, sort_key),
     }
@@ -122,7 +116,7 @@ def patient_create(request):
                 return redirect("patients:create")
             return redirect("patients:detail", pk=patient.pk)
     else:
-        form = PatientForm(initial={"file_status": "in"})
+        form = PatientForm()
     return render(request, "patients/form.html", {"form": form, "mode": "create", "more_fields": MORE_FIELDS})
 
 
@@ -213,92 +207,6 @@ def patient_permanent_delete(request, pk):
     return redirect("core:trash")
 
 
-FILE_OUT_SORT_COLUMNS = {
-    "code": ("code_asc", "code_desc"),
-    "name": ("name_asc", "name_desc"),
-    "birthday": ("birthday_asc", "birthday_desc"),
-    "status_changed_at": ("filed_out_asc", "filed_out_desc"),
-}
-FILE_OUT_ORDER_BY = {
-    "code_asc": "code", "code_desc": "-code",
-    "name_asc": "name", "name_desc": "-name",
-    "birthday_asc": "birthday", "birthday_desc": "-birthday",
-    "filed_out_asc": "status_changed_at", "filed_out_desc": "-status_changed_at",
-}
-
-
-def _build_generic_sort_links(request, sort_key, columns):
-    links = {}
-    for col, (asc_key, desc_key) in columns.items():
-        if sort_key == asc_key:
-            next_key, arrow = desc_key, "asc"
-        elif sort_key == desc_key:
-            next_key, arrow = asc_key, "desc"
-        else:
-            next_key, arrow = asc_key, None
-        params = request.GET.copy()
-        params["sort"] = next_key
-        params["page"] = 1
-        links[col] = {"url": f"?{params.urlencode()}", "arrow": arrow}
-    return links
-
-
-def file_out_list(request):
-    """
-    Patients whose physical file is currently out of storage — searchable, sortable, paginated.
-
-    ?when=today   -> only files filed out today (matches the dashboard's "Today's Patient Count")
-    ?when=prior   -> only files filed out before today (matches the dashboard's "For Filing")
-    (no ?when)    -> everything currently out, regardless of when
-    """
-    query = request.GET.get("q", "").strip()
-    sort_key = request.GET.get("sort", "filed_out_desc")
-    when = request.GET.get("when", "")
-
-    patients = Patient.objects.filter(file_status="out").annotate(
-        code_str=Cast("code", output_field=CharField())
-    )
-
-    if when == "today":
-        patients = patients.filter(status_changed_at__date=timezone.localdate())
-    elif when == "prior":
-        patients = patients.exclude(status_changed_at__date=timezone.localdate())
-
-    if query:
-        patients = patients.filter(Q(code_str__icontains=query) | Q(name__icontains=query))
-
-    patients = patients.order_by(FILE_OUT_ORDER_BY.get(sort_key, "-status_changed_at"))
-
-    paginator = Paginator(patients, 25)
-    page_obj = paginator.get_page(request.GET.get("page"))
-
-    context = {
-        "page_obj": page_obj,
-        "query": query,
-        "raw_query": query,
-        "sort_key": sort_key,
-        "when": when,
-        "sort_links": _build_generic_sort_links(request, sort_key, FILE_OUT_SORT_COLUMNS),
-    }
-
-    if request.headers.get("x-requested-with") == "XMLHttpRequest":
-        return render(request, "patients/_file_out_results.html", context)
-    return render(request, "patients/file_out.html", context)
-
-
-@require_POST
-def file_out_return(request, pk):
-    """Marks a file as returned (back to File In)."""
-    patient = get_object_or_404(Patient, pk=pk)
-    patient.file_status = "in"
-    patient.status_changed_at = timezone.now()
-    patient.save(update_fields=["file_status", "status_changed_at"])
-    if request.headers.get("x-requested-with") == "XMLHttpRequest":
-        return JsonResponse({"ok": True, "file_status": "in", "file_status_label": "File In"})
-    messages.success(request, f"Patient {patient.code}'s file marked as returned.")
-    return redirect("patients:file_out_list")
-
-
 def _clipboard_text(patient):
     """
     Fixed-spacing format per feedback:
@@ -316,27 +224,9 @@ def _clipboard_text(patient):
 
 @require_POST
 def copy_patient_info(request, pk):
-    """Copy-only action: returns the clipboard payload without changing file status."""
+    """Returns the clipboard payload for the Copy button."""
     patient = get_object_or_404(Patient, pk=pk)
     return JsonResponse({"ok": True, "clipboard_text": _clipboard_text(patient)})
-
-
-@require_POST
-def copy_and_file_out(request, pk):
-    """Copies patient info AND flips file_status to 'out'."""
-    patient = get_object_or_404(Patient, pk=pk)
-    clipboard_text = _clipboard_text(patient)
-
-    patient.file_status = "out"
-    patient.status_changed_at = timezone.now()
-    patient.save(update_fields=["file_status", "status_changed_at"])
-
-    return JsonResponse({
-        "ok": True,
-        "clipboard_text": clipboard_text,
-        "file_status": "out",
-        "file_status_label": "File Out",
-    })
 
 
 # --- Testing utility -------------------------------------------------------
