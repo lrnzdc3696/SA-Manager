@@ -119,6 +119,22 @@ function bindResultEvents() {
       }
     });
   });
+<<<<<<< HEAD
+=======
+
+  resultsContainer.querySelectorAll(".copy-file-out").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const data = await postJSON(btn.dataset.url);
+      if (data.ok) {
+        await copyToClipboard(data.clipboard_text);
+        const row = btn.closest("tr");
+        row.querySelector(".status-cell").innerHTML =
+          '<span class="badge badge-danger">' + data.file_status_label + '</span>';
+        showToast("Copied to clipboard and marked as filed out.");
+      }
+    });
+  });
+>>>>>>> 2994743c1185ae2555e3f8d8eccccb8f4a44cf63
 }
 bindResultEvents();
 </script>
