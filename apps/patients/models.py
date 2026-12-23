@@ -19,7 +19,9 @@ class Patient(TimestampMixin, SoftDeleteMixin, models.Model):
     ]
     # Manually entered by staff, not auto-generated (per spec: e.g. 260, 4650)
     # Required.
-    code = models.IntegerField(unique=True, db_index=True)
+    # Unique among active patients only (see Meta): a record sitting in Trash
+    # must not block its code from being used again.
+    code = models.IntegerField(db_index=True)
     # Required.
     name = models.CharField(max_length=255, db_index=True)
 
@@ -38,6 +40,12 @@ class Patient(TimestampMixin, SoftDeleteMixin, models.Model):
 
     class Meta:
         ordering = ["code"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["code"], condition=models.Q(is_deleted=False),
+                name="unique_active_patient_code",
+            )
+        ]
 
     def __str__(self):
         return f"{self.code} - {self.name}"

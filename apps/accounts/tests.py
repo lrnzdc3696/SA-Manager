@@ -8,6 +8,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
 
+from apps.settings_app.models import SystemSettings
 from .models import Doctor
 
 
@@ -25,6 +26,28 @@ class ModeSwitchingTests(TestCase):
         resp = self.client.get(reverse("settings_app:index"))
         self.assertContains(resp, reverse("core:trash"))
         self.assertContains(resp, reverse("backups:list"))
+
+
+class SettingsAccessTests(TestCase):
+    def test_staff_get_general_and_activity_but_not_ai_config(self):
+        resp = self.client.get(reverse("settings_app:index"))
+        self.assertContains(resp, "Clinic Letterhead")
+        self.assertNotContains(resp, "groq_api_key")
+        self.assertNotContains(resp, "grok_prompt")
+        self.assertEqual(self.client.get(reverse("core:activity_log")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("settings_app:advanced")).status_code, 302)
+
+    def test_staff_saving_general_settings_cannot_change_ai_config(self):
+        settings_obj = SystemSettings.load()
+        data = {f: getattr(settings_obj, f) for f in (
+            "clinic_address", "clinic_tel", "medtech_name", "medtech_license_no",
+            "physician_name", "physician_license_no")}
+        data.update(clinic_name="New Name", groq_model="hijacked", grok_prompt="hijacked")
+        self.client.post(reverse("settings_app:index"), data)
+        settings_obj.refresh_from_db()
+        self.assertEqual(settings_obj.clinic_name, "New Name")
+        self.assertNotEqual(settings_obj.groq_model, "hijacked")
+        self.assertNotEqual(settings_obj.grok_prompt, "hijacked")
 
 
 class AdminRequiredDecoratorTests(TestCase):

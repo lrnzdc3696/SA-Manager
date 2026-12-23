@@ -10,10 +10,6 @@ unless noted. To fine-tune: increase x -> RIGHT, decrease x -> LEFT;
 increase y -> UP, decrease y -> DOWN.
 """
 import io
-import os
-from datetime import datetime
-
-from apps.settings_app.models import SystemSettings
 
 PAGE_W = 595.2
 PAGE_H = 841.8
@@ -47,7 +43,7 @@ def _patient_dict(x):
     return {
         "name": x.sname,
         "age": x.age,
-        "sex": x.get_sex_display() if hasattr(x, "get_sex_display") else x.sex,
+        "sex": x.sex,  # "M"/"F": the template's sex box is too narrow for the word
         "case_no": x.case_number,
         "date_of_exam": x.date_of_exam.strftime("%m/%d/%Y") if x.date_of_exam else "",
         "examination": x.examination,
@@ -105,32 +101,3 @@ def generate_overlay_buffer(patients) -> io.BytesIO:
     c.save()
     buffer.seek(0)
     return buffer
-
-
-def save_overlay_pdf_for_result(xray_result) -> str:
-    """Generates the overlay PDF for a single saved XRayResult and stores it
-    under the admin-configured PDF folder, updating pdf_path/pdf_filename."""
-    buffer = generate_overlay_buffer([xray_result])
-
-    settings_obj = SystemSettings.load()
-    year = xray_result.date_of_exam.year if xray_result.date_of_exam else datetime.now().year
-    folder = os.path.join(settings_obj.pdf_root_folder, "XRAY", str(year))
-
-    try:
-        os.makedirs(folder, exist_ok=True)
-    except OSError as exc:
-        raise PdfGenerationError(f"Couldn't create folder {folder!r}: {exc}") from exc
-
-    filename = f"XRAY_{xray_result.patient.code}_{xray_result.pk}.pdf"
-    filepath = os.path.join(folder, filename)
-
-    try:
-        with open(filepath, "wb") as f:
-            f.write(buffer.getvalue())
-    except OSError as exc:
-        raise PdfGenerationError(f"Couldn't write PDF to {filepath!r}: {exc}") from exc
-
-    xray_result.pdf_path = filepath
-    xray_result.pdf_filename = filename
-    xray_result.save(update_fields=["pdf_path", "pdf_filename"])
-    return filepath

@@ -19,7 +19,7 @@ class PatientForm(forms.ModelForm):
 
     def clean_code(self):
         code = self.cleaned_data["code"]
-        qs = Patient.all_objects.filter(code=code)
+        qs = Patient.objects.filter(code=code)
         if self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():

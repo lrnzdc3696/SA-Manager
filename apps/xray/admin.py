@@ -9,7 +9,7 @@ class XRayBatchAdmin(admin.ModelAdmin):
 
 @admin.register(XRayResult)
 class XRayResultAdmin(admin.ModelAdmin):
-    list_display = ("patient", "date_of_exam", "examination", "batch", "is_deleted")
+    list_display = ("patient", "date_of_exam", "examination", "batch", "status", "is_deleted")
     search_fields = ("patient__name", "patient__code", "case_number")
 
 

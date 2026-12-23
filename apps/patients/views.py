@@ -190,6 +190,14 @@ def patient_delete(request, pk):
 @require_POST
 def patient_restore(request, pk):
     patient = get_object_or_404(Patient.all_objects, pk=pk)
+    holder = Patient.objects.filter(code=patient.code).first()
+    if holder:
+        messages.error(
+            request,
+            f"Can't restore {patient.name}: code {patient.code} is now used by {holder.name}. "
+            "Change that record's code first.",
+        )
+        return redirect("core:trash")
     patient.restore()
     log_action(request, "restore", "Patient", f"{patient.code} - {patient.name}")
     messages.success(request, f"Patient {patient.code} restored.")

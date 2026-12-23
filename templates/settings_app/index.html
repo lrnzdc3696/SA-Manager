@@ -12,34 +12,6 @@
   {% csrf_token %}
   {{ form.non_field_errors }}
 
-  <h2>AI Parsing (Groq)</h2>
-  <div class="form-row">
-    <label for="{{ form.groq_api_key.id_for_label }}">
-      {{ form.groq_api_key.label }}
-      {% if has_key %}<span class="badge badge-ok">Key is set</span>{% else %}<span class="badge badge-danger">No key set</span>{% endif %}
-    </label>
-    {{ form.groq_api_key }}
-    {% if form.groq_api_key.errors %}<div class="field-error">{{ form.groq_api_key.errors|striptags }}</div>{% endif %}
-    <p class="muted" style="margin-top:4px;">{{ form.groq_api_key.help_text }}</p>
-  </div>
-  <div class="form-row">
-    <label for="{{ form.groq_model.id_for_label }}">Model</label>
-    {{ form.groq_model }}
-    {% if form.groq_model.errors %}<div class="field-error">{{ form.groq_model.errors|striptags }}</div>{% endif %}
-  </div>
-  <div class="form-row">
-    <label for="{{ form.grok_prompt.id_for_label }}">Parsing Prompt</label>
-    {{ form.grok_prompt }}
-    {% if form.grok_prompt.errors %}<div class="field-error">{{ form.grok_prompt.errors|striptags }}</div>{% endif %}
-  </div>
-
-  <h2>PDF Reports</h2>
-  <div class="form-row">
-    <label for="{{ form.pdf_root_folder.id_for_label }}">PDF Folder</label>
-    {{ form.pdf_root_folder }}
-    {% if form.pdf_root_folder.errors %}<div class="field-error">{{ form.pdf_root_folder.errors|striptags }}</div>{% endif %}
-  </div>
-
   <h2>Clinic Letterhead</h2>
   <div class="form-row">
     <label for="{{ form.clinic_name.id_for_label }}">Clinic Name</label>{{ form.clinic_name }}
@@ -78,9 +50,11 @@
   <p class="muted">
     These two act as the day-to-day override for whoever's currently on duty —
     they win over the age-range table below when set.
+    {% if is_admin_mode %}
     <a href="{% url 'accounts:doctor_list' %}">Manage Doctors &rarr;</a>
     &middot;
     <a href="{% url 'accounts:user_list' %}">Manage Admin Users &rarr;</a>
+    {% endif %}
   </p>
   <div class="form-grid-2">
     <div class="form-row">

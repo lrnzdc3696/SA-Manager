@@ -28,11 +28,7 @@
       <a class="topbar-link" href="{% url 'patients:list' %}">Patients</a>
       <a class="topbar-link" href="{% url 'ua:list' %}">UA Results</a>
       <a class="topbar-link" href="{% url 'xray:list' %}">X-Ray Results</a>
-      <a class="topbar-link" href="{% url 'core:activity_log' %}">Activity</a>
-      <a class="topbar-link {% if not is_admin_mode %}topbar-locked{% endif %}" href="{% url 'settings_app:index' %}"
-         {% if not is_admin_mode %}title="Admin login required"{% endif %}>
-        Settings {% if not is_admin_mode %}{% include "partials/icon_lock.html" %}{% endif %}
-      </a>
+      <a class="topbar-link" href="{% url 'settings_app:index' %}">Settings</a>
       <select class="theme-select" id="themeSelect" aria-label="Theme" title="Theme">
         <optgroup label="Standard">
           <option value="dark">Dark</option>

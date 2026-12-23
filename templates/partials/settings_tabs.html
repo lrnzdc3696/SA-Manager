@@ -2,7 +2,13 @@
 <nav class="tabs-bar settings-tabs" aria-label="Settings sections">
   {% with view=request.resolver_match.view_name %}
   <a class="tab-btn {% if view == 'settings_app:index' %}active{% endif %}" href="{% url 'settings_app:index' %}">General</a>
+  <a class="tab-btn {% if view == 'core:activity_log' %}active{% endif %}" href="{% url 'core:activity_log' %}">Activity</a>
+  {% if is_admin_mode %}
+  <a class="tab-btn {% if view == 'settings_app:advanced' %}active{% endif %}" href="{% url 'settings_app:advanced' %}">AI &amp; System</a>
   <a class="tab-btn {% if view == 'backups:list' %}active{% endif %}" href="{% url 'backups:list' %}">Backups</a>
   <a class="tab-btn {% if view == 'core:trash' %}active{% endif %}" href="{% url 'core:trash' %}">Trash</a>
+  {% else %}
+  <a class="tab-btn" href="{% url 'accounts:login' %}?next={% url 'settings_app:advanced' %}">{% include "partials/icon_lock.html" %} Admin login</a>
+  {% endif %}
   {% endwith %}
 </nav>

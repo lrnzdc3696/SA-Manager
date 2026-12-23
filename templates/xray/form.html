@@ -10,6 +10,7 @@
     <label for="{{ form.patient_search.id_for_label }}">Patient (optional — leave blank if not yet encoded)</label>
     {{ form.patient_search }}
     <div id="xray-patient-suggestions" class="autocomplete-list"></div>
+    <div class="patient-match-status" id="xray-link-state"></div>
   </div>
 
   {% for field in form %}
@@ -33,9 +34,18 @@ const xrPatientSearch = document.getElementById("{{ form.patient_search.id_for_l
 const xrPatientHidden = document.getElementById("{{ form.patient.id_for_label }}");
 const xrSuggestions = document.getElementById("xray-patient-suggestions");
 
+function showLink() {
+  const state = document.getElementById("xray-link-state");
+  state.textContent = xrPatientHidden.value ? "Linked to a patient record." : "UNLINKED — pick a patient from the list to link.";
+  state.classList.toggle("linked", !!xrPatientHidden.value);
+}
+showLink();
+
 let xrAcDebounce;
 xrPatientSearch.addEventListener("input", () => {
   clearTimeout(xrAcDebounce);
+  xrPatientHidden.value = "";
+  showLink();
   const q = xrPatientSearch.value.trim();
   if (q.length < 1) { xrSuggestions.innerHTML = ""; return; }
   xrAcDebounce = setTimeout(async () => {
@@ -50,6 +60,10 @@ xrPatientSearch.addEventListener("input", () => {
         xrPatientHidden.value = p.id;
         xrPatientSearch.value = `${p.code} - ${p.name}`;
         xrSuggestions.innerHTML = "";
+        document.getElementById("id_sname").value = p.name;
+        if (p.age !== null) document.getElementById("id_age").value = p.age;
+        if (p.sex) document.getElementById("id_sex").value = p.sex;
+        showLink();
       });
       xrSuggestions.appendChild(item);
     });

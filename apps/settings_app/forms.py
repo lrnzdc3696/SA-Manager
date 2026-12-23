@@ -3,11 +3,33 @@ from .models import SystemSettings
 from .crypto import encrypt_value
 
 
-class SystemSettingsForm(forms.ModelForm):
+class GeneralSettingsForm(forms.ModelForm):
+    """Everyday clinic settings, open to everyone using the app."""
+
+    class Meta:
+        model = SystemSettings
+        fields = [
+            "clinic_name", "clinic_address", "clinic_tel",
+            "medtech_name", "medtech_license_no",
+            "physician_name", "physician_license_no",
+            "current_pedia_doctor", "current_adult_doctor",
+        ]
+        widgets = {"clinic_address": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from apps.accounts.models import Doctor
+        active_doctors = Doctor.objects.filter(is_active=True)
+        for name in ("current_pedia_doctor", "current_adult_doctor"):
+            self.fields[name].queryset = active_doctors
+            self.fields[name].required = False
+
+
+class AdvancedSettingsForm(forms.ModelForm):
     """
-    The Groq API key is handled specially: the model stores it encrypted
-    (`grok_api_key_encrypted`), but admins should just paste the plain key
-    here. Leave it blank to keep whatever key is already saved.
+    Admin-only configuration. The Groq API key is stored encrypted
+    (`grok_api_key_encrypted`); admins paste the plain key here and leave it
+    blank to keep the one already saved.
     """
     groq_api_key = forms.CharField(
         label="Groq API Key",
@@ -21,26 +43,9 @@ class SystemSettingsForm(forms.ModelForm):
 
     class Meta:
         model = SystemSettings
-        fields = [
-            "groq_model", "grok_prompt", "pdf_root_folder",
-            "clinic_name", "clinic_address", "clinic_tel",
-            "medtech_name", "medtech_license_no",
-            "physician_name", "physician_license_no",
-            "current_pedia_doctor", "current_adult_doctor",
-        ]
-        widgets = {
-            "grok_prompt": forms.Textarea(attrs={"rows": 10}),
-            "clinic_address": forms.Textarea(attrs={"rows": 2}),
-        }
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        from apps.accounts.models import Doctor
-        active_doctors = Doctor.objects.filter(is_active=True)
-        self.fields["current_pedia_doctor"].queryset = active_doctors
-        self.fields["current_adult_doctor"].queryset = active_doctors
-        self.fields["current_pedia_doctor"].required = False
-        self.fields["current_adult_doctor"].required = False
+        fields = ["groq_model", "grok_prompt", "pdf_root_folder"]
+        labels = {"groq_model": "Model", "grok_prompt": "Parsing prompt", "pdf_root_folder": "PDF folder"}
+        widgets = {"grok_prompt": forms.Textarea(attrs={"rows": 18})}
 
     def save(self, commit=True):
         instance = super().save(commit=False)

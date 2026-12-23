@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="page-header">
-  <h1>New X-ray Result(s)</h1>
+  <h1>Add New Report</h1>
   <a href="{% url 'xray:reference' %}" class="btn-clear">Shortcuts &amp; Abbreviations</a>
-  <a href="{% url 'xray:list' %}" class="btn-clear">Back to X-Ray Results</a>
+  <a href="{% url 'xray:list' %}" class="btn-clear">Back to History</a>
 </div>
 <div class="xray-layout">
   <div class="xray-panel">
@@ -23,6 +23,7 @@
       <select id="shortcutSelect" title="Insert a saved shortcut" style="max-width:220px;">
         <option value="">Insert shortcut&hellip;</option>
       </select>
+      <button class="btn-secondary" onclick="addBlank()">Add manually</button>
       <button class="btn-clear" onclick="clearAll()">Clear</button>
     </div>
   </div>
@@ -30,7 +31,7 @@
   <div class="xray-panel">
     <div class="panel-header">
       <span class="step-badge" id="badge2">STEP 2</span>
-      <span class="panel-title">Review, Match Patient &amp; Generate</span>
+      <span class="panel-title">Review, Edit &amp; Save</span>
     </div>
 
     <div id="emptyState" class="empty-state">
@@ -42,7 +43,8 @@
     <div id="resultSection" style="display:none; flex-direction:column; gap:16px;">
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
         <span id="summaryBadge" class="summary-badge">0 patients</span>
-        <button class="btn-primary" onclick="generateAndSave()" id="generateBtn">Generate Overlay PDF &amp; Save</button>
+        <button class="btn-primary" onclick="saveReports(true)" id="generateBtn">Generate result</button>
+        <button class="btn-secondary" onclick="saveReports(false)" id="saveBtn">Save to History</button>
       </div>
       <div class="tabs-bar" id="tabsBar"></div>
       <div id="patientPanels"></div>
@@ -106,11 +108,8 @@ async function parseXray() {
     const data = await res.json();
     if (!data.success) throw new Error(data.error);
     allPatients = data.data.map(p => ({ ...p, patient_id: null, patient_label: "" }));
-    renderAll();
-    document.getElementById("emptyState").style.display = "none";
-    document.getElementById("resultSection").style.display = "flex";
-    document.getElementById("badge1").className = "step-badge done";
-    document.getElementById("badge2").className = "step-badge active";
+    renderAll(true);
+    showResults();
   } catch (err) {
     showError("Failed to parse: " + err.message);
   } finally {
@@ -119,7 +118,7 @@ async function parseXray() {
   }
 }
 
-function renderAll() {
+function renderAll(autoMatch) {
   const tabsBar = document.getElementById("tabsBar");
   const panels = document.getElementById("patientPanels");
   document.getElementById("summaryBadge").textContent = `${allPatients.length} patient${allPatients.length !== 1 ? "s" : ""}`;
@@ -128,7 +127,7 @@ function renderAll() {
     const tab = document.createElement("button");
     tab.type = "button";
     tab.className = "tab-btn" + (i === 0 ? " active" : "");
-    tab.textContent = `${p.case_no || i + 1} · ${(p.name || "Patient").split(",")[0]}`;
+    tab.textContent = tabLabel(p, i);
     tab.onclick = () => switchTab(i);
     tabsBar.appendChild(tab);
 
@@ -138,7 +137,7 @@ function renderAll() {
     panel.innerHTML = buildPatientHTML(p, i);
     panels.appendChild(panel);
   });
-  allPatients.forEach((p, i) => { autoMatchPatient(i); wireCardEvents(i); });
+  allPatients.forEach((p, i) => { wireCardEvents(i); if (autoMatch) autoMatchPatient(i); });
 }
 
 function esc(s) { return (s || "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
@@ -155,10 +154,10 @@ function buildPatientHTML(p, i) {
       </div>
       <div class="output-card-body">
         <div class="patient-match" id="patientMatch_${i}">
-          <label>Linked Patient *</label>
+          <label>Linked patient</label>
           <input type="text" class="patient-match-input" id="patientSearch_${i}" placeholder="Search patient by name or code..." autocomplete="off">
           <div class="autocomplete-list" id="patientSuggestions_${i}"></div>
-          <div class="patient-match-status" id="patientMatchStatus_${i}">No patient linked yet — search above.</div>
+          <div class="patient-match-status" id="patientMatchStatus_${i}">UNLINKED — type a name or code above to link a patient.</div>
         </div>
 
         <div class="output-label">Case No. / Age &amp; Sex / Date</div>
@@ -207,110 +206,141 @@ function applyEdit(i) {
   allPatients[i].examination = document.getElementById(`e_exam_${i}`).value;
   allPatients[i].report = document.getElementById(`e_report_${i}`).value;
   allPatients[i].impression = document.getElementById(`e_impression_${i}`).value;
-  const wasActive = document.getElementById(`panel_${i}`).classList.contains("active");
-  document.getElementById(`panel_${i}`).innerHTML = buildPatientHTML(allPatients[i], i);
-  if (wasActive) document.getElementById(`panel_${i}`).classList.add("active");
-  document.querySelectorAll(".tab-btn")[i].textContent = `${allPatients[i].case_no || i + 1} · ${(allPatients[i].name || "Patient").split(",")[0]}`;
-  restoreMatchDisplay(i);
-  wireCardEvents(i);
+  redrawCard(i);
   showToast("Changes applied for " + allPatients[i].name);
 }
 
-function restoreMatchDisplay(i) {
-  if (allPatients[i].patient_id) {
-    document.getElementById(`patientMatchStatus_${i}`).textContent = `Linked to: ${allPatients[i].patient_label}`;
-    document.getElementById(`patientMatchStatus_${i}`).classList.add("linked");
-    document.getElementById(`patientSearch_${i}`).value = allPatients[i].patient_label;
-  }
+function redrawCard(i) {
+  document.getElementById(`panel_${i}`).innerHTML = buildPatientHTML(allPatients[i], i);
+  wireCardEvents(i);
+}
+
+function showLinkState(i, note) {
+  const p = allPatients[i];
+  const status = document.getElementById(`patientMatchStatus_${i}`);
+  status.textContent = p.patient_id
+    ? `Linked to: ${p.patient_label}${note || ""}`
+    : "UNLINKED — type a name or code above to link a patient.";
+  status.classList.toggle("linked", !!p.patient_id);
+  document.querySelectorAll("#tabsBar .tab-btn")[i].textContent = tabLabel(p, i);
+}
+
+function tabLabel(p, i) {
+  return `${p.patient_id ? "✓" : "!"} ${p.case_no || i + 1} · ${(p.name || "Patient").split(",")[0]}`;
+}
+
+async function searchPatients(q) {
+  const resp = await fetch(`/api/patients/autocomplete/?q=${encodeURIComponent(q)}`);
+  return (await resp.json()).results;
+}
+
+// Explicit pick from the list: link, and auto-fill the details from the record.
+function pickPatient(i, pt) {
+  Object.assign(allPatients[i], {
+    patient_id: pt.id, patient_label: `${pt.code} - ${pt.name}`,
+    name: pt.name, age: pt.age ?? allPatients[i].age, sex: pt.sex || allPatients[i].sex,
+  });
+  redrawCard(i);
+  showToast(`Linked to ${pt.name}.`);
 }
 
 function wireCardEvents(i) {
   const input = document.getElementById(`patientSearch_${i}`);
   const suggestions = document.getElementById(`patientSuggestions_${i}`);
-  restoreMatchDisplay(i);
+  input.value = allPatients[i].patient_label;
+  showLinkState(i);
 
   let debounce;
   input.addEventListener("input", () => {
+    // Editing the box drops the old link until a patient is picked again.
+    allPatients[i].patient_id = null;
+    allPatients[i].patient_label = "";
+    showLinkState(i);
     clearTimeout(debounce);
     const q = input.value.trim();
-    if (q.length < 1) { suggestions.innerHTML = ""; return; }
+    if (!q) { suggestions.innerHTML = ""; return; }
     debounce = setTimeout(async () => {
-      const resp = await fetch(`/api/patients/autocomplete/?q=${encodeURIComponent(q)}`);
-      const data = await resp.json();
+      const results = await searchPatients(q);
       suggestions.innerHTML = "";
-      data.results.forEach(pt => {
+      results.forEach(pt => {
         const item = document.createElement("div");
         item.className = "autocomplete-item";
         item.textContent = `${pt.code} — ${pt.name}`;
-        item.addEventListener("click", () => {
-          allPatients[i].patient_id = pt.id;
-          allPatients[i].patient_label = `${pt.code} - ${pt.name}`;
-          input.value = allPatients[i].patient_label;
-          suggestions.innerHTML = "";
-          const status = document.getElementById(`patientMatchStatus_${i}`);
-          status.textContent = `Linked to: ${allPatients[i].patient_label}`;
-          status.classList.add("linked");
-        });
+        item.addEventListener("click", () => pickPatient(i, pt));
         suggestions.appendChild(item);
       });
     }, 250);
   });
 }
 
+// Auto-link only when exactly one record has the same name (ignoring case,
+// spacing, punctuation and word order), so a shared last name never links.
+const nameKey = name => (name || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).sort().join(" ");
+
 async function autoMatchPatient(i) {
   const p = allPatients[i];
   const lastName = (p.name || "").split(",")[0].trim();
   if (!lastName) return;
   try {
-    const resp = await fetch(`/api/patients/autocomplete/?q=${encodeURIComponent(lastName)}`);
-    const data = await resp.json();
-    if (data.results && data.results.length > 0) {
-      const top = data.results[0];
-      allPatients[i].patient_id = top.id;
-      allPatients[i].patient_label = `${top.code} - ${top.name}`;
-      const input = document.getElementById(`patientSearch_${i}`);
-      const status = document.getElementById(`patientMatchStatus_${i}`);
-      if (input) input.value = allPatients[i].patient_label;
-      if (status) { status.textContent = `Linked to: ${allPatients[i].patient_label} (auto-matched — verify this is correct)`; status.classList.add("linked"); }
-    }
-  } catch (e) { /* ignore — staff can still search manually */ }
+    const matches = (await searchPatients(lastName)).filter(pt => nameKey(pt.name) === nameKey(p.name));
+    if (matches.length !== 1 || p.patient_id) return;
+    p.patient_id = matches[0].id;
+    p.patient_label = `${matches[0].code} - ${matches[0].name}`;
+    document.getElementById(`patientSearch_${i}`).value = p.patient_label;
+    showLinkState(i, " (auto-matched — please verify)");
+  } catch (e) { /* staff can still search manually */ }
 }
 
-async function generateAndSave() {
+function addBlank() {
+  const today = new Date();
+  const two = n => String(n).padStart(2, "0");
+  allPatients.push({
+    case_no: "", name: "", age: "", sex: "", examination: "", report: "", impression: "",
+    date_of_exam: `${two(today.getMonth() + 1)}/${two(today.getDate())}/${today.getFullYear()}`,
+    patient_id: null, patient_label: "",
+  });
+  renderAll(false);
+  showResults();
+  switchTab(allPatients.length - 1);
+  toggleEdit(allPatients.length - 1);
+}
+
+function showResults() {
+  document.getElementById("emptyState").style.display = "none";
+  document.getElementById("resultSection").style.display = "flex";
+  document.getElementById("badge1").className = "step-badge done";
+  document.getElementById("badge2").className = "step-badge active";
+}
+
+async function saveReports(generate) {
   if (!allPatients.length) return;
-  const unlinked = allPatients.filter(p => !p.patient_id);
-  if (unlinked.length) {
-    // Not a blocker anymore — some patients genuinely aren't encoded yet.
-    // Those save with no patient link and show up under "Unlinked Results".
-    showToast(`${unlinked.length} patient(s) will be saved unlinked (no matching record found).`, "error");
-  }
-  const btn = document.getElementById("generateBtn");
-  btn.disabled = true; btn.textContent = "Generating…";
+  const buttons = [document.getElementById("generateBtn"), document.getElementById("saveBtn")];
+  buttons.forEach(b => (b.disabled = true));
   try {
-    const res = await fetch("{% url 'xray:save_and_generate' %}", {
+    const res = await fetch("{% url 'xray:save' %}", {
       method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
       body: JSON.stringify({ patients: allPatients })
     });
-    const contentType = res.headers.get("content-type") || "";
-    if (contentType.includes("application/json")) {
-      const data = await res.json();
-      throw new Error(data.error || "Failed to save.");
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error);
+    if (generate) {
+      const body = new FormData();
+      body.append("action", "generate");
+      data.ids.forEach(id => body.append("ids", id));
+      const pdf = await fetch("{% url 'xray:bulk' %}", { method: "POST", headers: { "X-CSRFToken": getCsrfToken() }, body });
+      if (pdf.ok) {
+        const url = URL.createObjectURL(await pdf.blob());
+        window.open(url, "_blank");
+        const a = document.createElement("a"); a.href = url; a.download = "xray_result.pdf"; a.click();
+      } else {
+        alert("Saved, but the result could not be generated. Try again from History.");
+      }
     }
-    const savedCount = res.headers.get("X-Saved-Count");
-    const unlinkedCount = res.headers.get("X-Unlinked-Count");
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    window.open(url, "_blank");
-    const a = document.createElement("a"); a.href = url; a.download = "overlay.pdf"; a.click();
-    let msg = `Saved ${savedCount || allPatients.length} X-ray result(s) and generated the overlay PDF.`;
-    if (unlinkedCount && parseInt(unlinkedCount, 10) > 0) {
-      msg += ` ${unlinkedCount} saved unlinked — link them from "Unlinked Results" once encoded.`;
-    }
-    showToast(msg);
+    // Saved: go to History, where the linked/unlinked notice is shown.
+    location.href = `{% url 'xray:list' %}?open=${data.batch_id}`;
   } catch (err) {
     showToast("Failed: " + err.message, "error");
-  } finally {
-    btn.disabled = false; btn.textContent = "Generate Overlay PDF & Save";
+    buttons.forEach(b => (b.disabled = false));
   }
 }
 </script>

@@ -32,7 +32,7 @@ class XRayResultForm(forms.ModelForm):
         model = XRayResult
         fields = [
             "patient", "sname", "age", "sex", "case_number", "date_of_exam",
-            "examination", "report", "impression",
+            "examination", "report", "impression", "status",
         ]
         widgets = {
             "patient": forms.HiddenInput(),

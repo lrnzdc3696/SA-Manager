@@ -60,16 +60,20 @@
 </div>
 {% if patient.xray_results.all %}
 <table class="data-table">
-  <thead><tr><th>Date of Exam</th><th>Examination</th><th>Case No.</th><th>Actions</th></tr></thead>
+  <thead><tr><th>Date of Exam</th><th>Examination</th><th>Case No.</th><th>Status</th><th>Actions</th></tr></thead>
   <tbody>
     {% for xray in patient.xray_results.all %}
     <tr>
       <td>{{ xray.date_of_exam|date:"M d, Y" }}</td>
       <td>{{ xray.examination }}</td>
       <td>{{ xray.case_number|default:"—" }}</td>
+      <td>{{ xray.get_status_display }}</td>
       <td class="row-actions">
         <a href="{% url 'xray:detail' xray.pk %}" title="View" class="icon-btn">{% include "partials/icon_eye.html" %}</a>
-        <a href="{% url 'xray:reprint_overlay' xray.pk %}" title="Reprint" class="icon-btn">{% include "partials/icon_print.html" %}</a>
+        <form method="post" action="{% url 'xray:bulk' %}" class="inline-form">
+      {% csrf_token %}<input type="hidden" name="action" value="generate"><input type="hidden" name="ids" value="{{ xray.pk }}">
+      <button type="submit" title="Generate result" class="icon-btn">{% include "partials/icon_print.html" %}</button>
+    </form>
       </td>
     </tr>
     {% endfor %}

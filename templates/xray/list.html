@@ -1,84 +1,66 @@
 {% extends "base.html" %}
+{% load static %}
 {% block content %}
 <div class="page-header">
   <h1>X-Ray Results</h1>
   <div class="detail-actions">
     {% if unlinked_count %}
-      <a href="?linked=no" class="btn-secondary btn-unlinked" title="Results not yet linked to a patient record">
-        {{ unlinked_count }} Unlinked
-      </a>
+      <a href="?view=individual&amp;linked=no" class="btn-secondary btn-unlinked" title="Results not linked to a patient record">{{ unlinked_count }} Unlinked</a>
     {% endif %}
-    <a href="{% url 'xray:batch_list' %}" class="btn-secondary">Grouped View</a>
-    <a href="{% url 'xray:create' %}" class="btn-feature">{% include "partials/icon_upload.html" %} New X-ray Result(s)</a>
+    <a href="{% url 'xray:reference' %}" class="btn-clear">Shortcuts &amp; Abbreviations</a>
+    <a href="{% url 'xray:create' %}" class="btn-primary">+ Add New Report</a>
   </div>
 </div>
 
-<form method="get" id="xr-search-form" class="filter-bar">
+<form method="get" id="xr-filters" class="filter-bar">
   <div class="unified-search">
     <button type="submit" class="search-icon-btn" title="Search">{% include "partials/icon_search.html" %}</button>
-    <input type="text" name="q" id="xr-search-input" value="{{ query }}" autocomplete="off"
-           placeholder="Search by patient name, code, or case number...">
-    <span class="unified-divider"></span>
-    <select id="xr-linked-filter" title="Filter by patient link status">
-      <option value="" {% if not linked %}selected{% endif %}>All results</option>
-      <option value="yes" {% if linked == "yes" %}selected{% endif %}>Linked only</option>
-      <option value="no" {% if linked == "no" %}selected{% endif %}>Unlinked only</option>
+    <input type="text" name="q" id="xr-search" value="{{ filters.q }}" autocomplete="off"
+           placeholder="Search by name, code, case no. or date (MM/DD/YYYY)...">
+  </div>
+  <div class="date-field"><label>Show by</label>
+    <select name="view" class="xr-select">
+      <option value="group" {% if view == "group" %}selected{% endif %}>Group</option>
+      <option value="individual" {% if view == "individual" %}selected{% endif %}>Individual</option>
+      <option value="date" {% if view == "date" %}selected{% endif %}>Date</option>
     </select>
   </div>
-  <div class="date-field"><label>From</label><input type="date" id="xr-date-from" value="{{ date_from }}"></div>
-  <div class="date-field"><label>To</label><input type="date" id="xr-date-to" value="{{ date_to }}"></div>
-  <input type="hidden" id="xr-sort-hidden" value="{{ sort_key }}">
+  <div class="date-field"><label>Sort</label>
+    <select name="sort" class="xr-select">
+      {% for key, label in sort_options %}<option value="{{ key }}" {% if key == sort_key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="date-field"><label>Status</label>
+    <select name="status" class="xr-select">
+      <option value="">All</option>
+      {% for key, label in status_choices %}<option value="{{ key }}" {% if filters.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="date-field"><label>Patient link</label>
+    <select name="linked" class="xr-select">
+      <option value="">All</option>
+      <option value="yes" {% if filters.linked == "yes" %}selected{% endif %}>Linked</option>
+      <option value="no" {% if filters.linked == "no" %}selected{% endif %}>Unlinked</option>
+    </select>
+  </div>
+  <div class="date-field"><label>From</label><input type="date" name="date_from" value="{{ filters.date_from }}"></div>
+  <div class="date-field"><label>To</label><input type="date" name="date_to" value="{{ filters.date_to }}"></div>
 </form>
 
-<div id="xr-results-container">
-  {% include "xray/_results.html" %}
+<div class="xr-bulk">
+  <label><input type="checkbox" id="xr-select-all"> Select all on page</label>
+  <span class="muted" id="xr-count">0 selected</span>
+  <button type="button" class="btn-primary" data-bulk="generate" disabled>Generate result</button>
+  <select class="xr-select" id="xr-bulk-status" aria-label="Set status of selected" disabled>
+    <option value="">Set status&hellip;</option>
+    {% for key, label in status_choices %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+  </select>
+  <button type="button" class="btn-secondary btn-danger-outline" data-bulk="delete" disabled>Delete</button>
 </div>
 
-<script>
-const xrResultsContainer = document.getElementById("xr-results-container");
-const xrSearchInput = document.getElementById("xr-search-input");
-const xrLinkedFilter = document.getElementById("xr-linked-filter");
-const xrDateFrom = document.getElementById("xr-date-from");
-const xrDateTo = document.getElementById("xr-date-to");
-const xrSortHidden = document.getElementById("xr-sort-hidden");
-const xrListUrl = "{% url 'xray:list' %}";
-
-function xrBuildUrl() {
-  const params = new URLSearchParams();
-  if (xrSearchInput.value.trim()) params.set("q", xrSearchInput.value.trim());
-  if (xrLinkedFilter.value) params.set("linked", xrLinkedFilter.value);
-  if (xrDateFrom.value) params.set("date_from", xrDateFrom.value);
-  if (xrDateTo.value) params.set("date_to", xrDateTo.value);
-  if (xrSortHidden.value) params.set("sort", xrSortHidden.value);
-  return `${xrListUrl}?${params.toString()}`;
-}
-
-async function xrLoadResults(url) {
-  const resp = await fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } });
-  xrResultsContainer.innerHTML = await resp.text();
-  window.history.replaceState({}, "", url);
-}
-
-let xrDebounce;
-xrSearchInput.addEventListener("input", () => {
-  clearTimeout(xrDebounce);
-  xrDebounce = setTimeout(() => xrLoadResults(xrBuildUrl()), 300);
-});
-xrLinkedFilter.addEventListener("change", () => xrLoadResults(xrBuildUrl()));
-xrDateFrom.addEventListener("change", () => xrLoadResults(xrBuildUrl()));
-xrDateTo.addEventListener("change", () => xrLoadResults(xrBuildUrl()));
-
-document.getElementById("xr-search-form").addEventListener("submit", (e) => e.preventDefault());
-
-xrResultsContainer.addEventListener("click", (e) => {
-  const link = e.target.closest("a.ajax-link");
-  if (link) {
-    e.preventDefault();
-    const url = new URL(link.href);
-    const newSort = url.searchParams.get("sort");
-    if (newSort) xrSortHidden.value = newSort;
-    xrLoadResults(link.href);
-  }
-});
-</script>
+{% csrf_token %}
+<div id="xr-results" data-bulk-url="{% url 'xray:bulk' %}">
+  {% include "xray/_results.html" %}
+</div>
+<script src="{% static 'js/xray-history.js' %}"></script>
 {% endblock %}

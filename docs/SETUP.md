@@ -452,3 +452,15 @@ No new migrations this round — settings/deployment changes only.
   existing. Backups, Activity, and Analytics show as normal, unlocked links.
 
 No new migrations this round.
+
+## X-ray history, settings access and record codes (Dec 2026)
+
+- **X-Ray Results** opens on History (by group, individual or date) with search,
+  sorting, pagination, multi-select **Generate result**, and Created / Printed /
+  Submitted status. **Add New Report** holds the dictation parser. The separate
+  batch pages and stored per-record PDF copies were removed.
+- **Settings:** General and Activity are open to everyone; AI & System (API key,
+  model, parsing prompt, PDF folder), Backups and Trash need an admin login.
+  Create one with `python manage.py createsuperuser`.
+- **Record codes** must be unique among active patients only. A record in Trash
+  releases its code, and cannot be restored while another patient uses it.

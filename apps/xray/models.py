@@ -20,6 +20,9 @@ class XRayBatch(TimestampMixin, models.Model):
 
 class XRayResult(TimestampMixin, SoftDeleteMixin, models.Model):
     SEX_CHOICES = [("M", "Male"), ("F", "Female")]
+    STATUS_CHOICES = [("created", "Created"), ("printed", "Printed"), ("submitted", "Submitted")]
+
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="created", db_index=True)
 
     patient = models.ForeignKey(
         Patient, on_delete=models.PROTECT, related_name="xray_results",
@@ -52,7 +55,8 @@ class XRayResult(TimestampMixin, SoftDeleteMixin, models.Model):
         ordering = ["-date_of_exam", "-created_at"]
 
     def __str__(self):
-        return f"X-Ray - {self.patient.name} ({self.date_of_exam})"
+        name = self.patient.name if self.patient else self.sname
+        return f"X-Ray - {name} ({self.date_of_exam})"
 
 
 class XRayShortcut(TimestampMixin, models.Model):

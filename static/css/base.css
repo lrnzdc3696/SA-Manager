@@ -466,3 +466,21 @@ a.tab-btn { text-decoration: none; }
 .chart-table table { width: 100%; border-collapse: collapse; margin-top: 8px; }
 .chart-table th, .chart-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border); }
 @media (max-width: 760px) { .chart-grid { grid-template-columns: 1fr; } }
+
+/* -- X-RAY HISTORY -- */
+#xr-filters { justify-content: flex-start; align-items: flex-end; }
+#xr-filters .unified-search { flex-basis: 100%; }
+.xr-select { padding: 7px 10px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--input-bg); color: var(--text); font-family: var(--sans); font-size: 0.85rem; cursor: pointer; }
+.xr-select:disabled { opacity: 0.5; cursor: not-allowed; }
+.xr-bulk { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; font-size: 0.88rem; }
+.xr-bulk button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.status-printed { border-color: var(--accent); }
+.status-submitted { border-color: var(--green); }
+.status-mixed { border-color: var(--amber); }
+.xr-group { border: 1.5px solid var(--border); border-radius: var(--radius); background: var(--card-bg); margin-bottom: 10px; }
+.xr-group-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px 14px; }
+.xr-toggle { flex: 1; min-width: 220px; text-align: left; background: none; border: none; color: var(--text); font-family: var(--sans); font-weight: 600; font-size: 0.92rem; cursor: pointer; }
+.xr-toggle::before { content: "\25B8"; display: inline-block; width: 18px; color: var(--muted); }
+.xr-toggle[aria-expanded="true"]::before { content: "\25BE"; }
+.xr-group-body { padding: 0 10px 10px; }
+.xr-table-wrap { overflow-x: auto; }

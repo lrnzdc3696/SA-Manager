@@ -44,12 +44,31 @@ class PatientModelTests(TestCase):
         self.assertFalse(patient.is_deleted)
         self.assertIsNone(patient.deleted_at)
 
-    def test_code_must_be_unique_even_against_trashed_records(self):
-        patient = make_patient(1005, "Original")
-        patient.soft_delete()
+    def test_trashed_record_releases_its_code(self):
+        make_patient(19178, "Deleted Holder").soft_delete()
+        patient = make_patient(119178, "Typo Code")
+        resp = self.client.post(
+            reverse("patients:update", args=[patient.pk]), {"name": patient.name, "code": 19178}
+        )
+        self.assertEqual(resp.status_code, 302)
+        patient.refresh_from_db()
+        self.assertEqual(patient.code, 19178)
+
+    def test_active_codes_stay_unique(self):
+        make_patient(1005, "Original")
         with self.assertRaises(Exception):
-            # DB-level unique constraint should still fire for a trashed code.
-            Patient.objects.create(code=1005, name="Duplicate Code", sex="F")
+            make_patient(1005, "Duplicate Code")
+
+    def test_restore_refused_when_code_was_reused(self):
+        old = make_patient(1007, "Old Holder")
+        old.soft_delete()
+        make_patient(1007, "New Holder")
+        User.objects.create_superuser("admin", "a@b.co", "password123")
+        self.client.login(username="admin", password="password123")
+        resp = self.client.post(reverse("patients:restore", args=[old.pk]))
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(Patient.all_objects.get(pk=old.pk).is_deleted)
+
 
 class PatientSearchViewTests(TestCase):
     def setUp(self):

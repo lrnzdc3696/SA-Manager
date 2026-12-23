@@ -40,11 +40,11 @@ def parse_xray_text(raw_text: str) -> list[dict]:
     headers = {
         "Content-Type": "application/json",
         "Authorization": f"Bearer {api_key}",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
     }
     prompt = settings_obj.grok_prompt + _abbreviation_glossary()
-    print(prompt)
     payload = {
-        "model": settings_obj.groq_model or "llama-3.3-70b-versatile",
+        "model": settings_obj.groq_model or "openai/gpt-oss-120b",
         "messages": [
             {"role": "user", "content": f"{prompt}.\n\nRaw input:\n{raw_text}"}
         ],
