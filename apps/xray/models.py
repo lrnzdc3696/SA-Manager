@@ -37,7 +37,7 @@ class XRayResult(TimestampMixin, SoftDeleteMixin, models.Model):
     # from patient.name in case the patient's record is later corrected/edited)
     sname = models.CharField(max_length=255)
     age = models.PositiveIntegerField(help_text="Auto-filled from patient birthday; editable")
-    sex = models.CharField(max_length=1, choices=SEX_CHOICES)
+    sex = models.CharField(max_length=1, choices=SEX_CHOICES, blank=True)
     case_number = models.CharField(max_length=100, blank=True)
 
     date_of_exam = models.DateField()

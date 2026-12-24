@@ -1,20 +1,15 @@
 <div class="xr-table-wrap">
 <table class="data-table">
   <thead>
-    <tr><th></th><th>Code</th><th>Patient</th><th>Case No.</th><th>Date of Exam</th><th>Examination</th><th>Status</th><th>Actions</th></tr>
+    <tr><th></th><th>Case No.</th><th>Patient</th><th>Code</th><th>Date of Exam</th><th>Examination</th><th>Status</th><th>Actions</th></tr>
   </thead>
   <tbody>
     {% for xray in results %}
     <tr>
-      <td><input type="checkbox" class="xr-check" value="{{ xray.pk }}" aria-label="Select {{ xray.sname }}"></td>
-      {% if xray.patient %}
-        <td>{{ xray.patient.code }}</td>
-        <td>{{ xray.sname }}</td>
-      {% else %}
-        <td class="muted">—</td>
-        <td>{{ xray.sname }} <span class="badge badge-warning">Unlinked</span></td>
-      {% endif %}
-      <td>{{ xray.case_number|default:"—" }}</td>
+      <td class="xr-check-cell"><label class="xr-hit"><input type="checkbox" class="xr-check" value="{{ xray.pk }}" aria-label="Select case {{ xray.case_number }} {{ xray.sname }}"></label></td>
+      <td class="xr-case">{{ xray.case_number|default:"—" }}</td>
+      <td>{{ xray.sname }}{% if not xray.patient %} <span class="badge badge-warning">Unlinked</span>{% endif %}</td>
+      <td{% if not xray.patient %} class="muted"{% endif %}>{{ xray.patient.code|default:"—" }}</td>
       <td>{{ xray.date_of_exam|date:"M d, Y" }}</td>
       <td>{{ xray.examination }}</td>
       <td>

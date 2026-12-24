@@ -1,18 +1,5 @@
 from django import forms
-from .models import XRayResult, XRayShortcut, Abbreviation
-
-
-class XRayShortcutForm(forms.ModelForm):
-    class Meta:
-        model = XRayShortcut
-        fields = ["label", "output_text"]
-        widgets = {"output_text": forms.Textarea(attrs={"rows": 4})}
-
-
-class AbbreviationForm(forms.ModelForm):
-    class Meta:
-        model = Abbreviation
-        fields = ["short_form", "long_form"]
+from .models import XRayResult
 
 
 class XRayResultForm(forms.ModelForm):
@@ -36,7 +23,7 @@ class XRayResultForm(forms.ModelForm):
         ]
         widgets = {
             "patient": forms.HiddenInput(),
-            "date_of_exam": forms.DateInput(attrs={"type": "date"}),
+            "date_of_exam": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "report": forms.Textarea(attrs={"rows": 6}),
             "impression": forms.Textarea(attrs={"rows": 4}),
         }
@@ -45,3 +32,17 @@ class XRayResultForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if self.instance and self.instance.pk and self.instance.patient:
             self.fields["patient_search"].initial = f"{self.instance.patient.code} - {self.instance.patient.name}"
+
+
+class XRayGroupRowForm(forms.ModelForm):
+    """One result on the Edit Group page."""
+    class Meta(XRayResultForm.Meta):
+        widgets = {
+            "patient": forms.HiddenInput(),
+            "date_of_exam": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "report": forms.Textarea(attrs={"rows": 5}),
+            "impression": forms.Textarea(attrs={"rows": 3}),
+        }
+
+
+XRayGroupFormSet = forms.modelformset_factory(XRayResult, form=XRayGroupRowForm, extra=0)

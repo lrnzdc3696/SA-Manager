@@ -124,3 +124,40 @@ class XRayWorkflowTests(TestCase):
         payload = post.call_args.kwargs["json"]
         self.assertEqual(payload["model"], "openai/gpt-oss-120b")
         self.assertIn(r'separated by \n', payload["messages"][0]["content"])
+
+
+class GroupEditAndPrintTests(TestCase):
+    def setUp(self):
+        self.batch = XRayBatch.objects.create()
+        self.rows = [make_xray(batch=self.batch, sname=n, case_number=c)
+                     for n, c in (("CRUZ, ANA", "100"), ("REYES, BEN", "99"))]
+
+    def test_group_title_is_date_then_last_names(self):
+        resp = self.client.get(reverse("xray:list"))
+        self.assertContains(resp, f"{date.today():%b %d, %Y}: CRUZ, REYES")
+
+    def test_case_numbers_sort_numerically(self):
+        resp = self.client.get(reverse("xray:list"), {"view": "individual", "sort": "case_asc"})
+        self.assertEqual([r.case_number for r in resp.context["page_obj"]], ["99", "100"])
+
+    def test_edit_group_saves_every_row(self):
+        url = reverse("xray:group_edit") + "?ids=" + ",".join(str(r.pk) for r in self.rows)
+        formset = self.client.get(url).context["formset"]
+        data = {"form-TOTAL_FORMS": 2, "form-INITIAL_FORMS": 2}
+        for form in formset:
+            for name in form.fields:
+                value = form[name].value()
+                data[f"{form.prefix}-{name}"] = "" if value is None else value
+        data["form-0-examination"] = "Changed A"
+        data["form-1-examination"] = "Changed B"
+        data["next"] = "https://elsewhere.example/"
+        resp = self.client.post(url, data)
+        self.assertRedirects(resp, reverse("xray:list"), fetch_redirect_response=False)
+        self.assertEqual(sorted(XRayResult.objects.values_list("examination", flat=True)),
+                         ["Changed A", "Changed B"])
+
+    def test_unknown_sex_and_age_stay_blank(self):
+        self.client.post(reverse("xray:save"), {"patients": [{"name": "NO, DETAILS"}]},
+                         content_type="application/json")
+        saved = XRayResult.objects.get(sname="NO, DETAILS")
+        self.assertEqual((saved.sex, saved.age), ("", 0))

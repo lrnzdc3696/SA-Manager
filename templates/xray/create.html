@@ -2,7 +2,6 @@
 {% block content %}
 <div class="page-header">
   <h1>Add New Report</h1>
-  <a href="{% url 'xray:reference' %}" class="btn-clear">Shortcuts &amp; Abbreviations</a>
   <a href="{% url 'xray:list' %}" class="btn-clear">Back to History</a>
 </div>
 <div class="xray-layout">
@@ -13,6 +12,8 @@
     </div>
     <div class="input-label">Paste raw text (single or multiple patients)</div>
     <textarea id="rawInput" class="mono-textarea" placeholder="Paste the full input here — header list on top, then report blocks below..."></textarea>
+    <div class="text-count muted" id="textCount"></div>
+    <div class="text-warning" id="textWarning" role="status" hidden></div>
     <div class="loading-bar" id="loadingBar">
       <div class="spinner"></div>
       <span>AI is parsing and correcting reports&hellip;</span>
@@ -20,9 +21,7 @@
     <div class="notif" id="errorNotif"></div>
     <div class="actions-row">
       <button class="btn-primary" id="parseBtn" onclick="parseXray()">Parse &amp; Correct</button>
-      <select id="shortcutSelect" title="Insert a saved shortcut" style="max-width:220px;">
-        <option value="">Insert shortcut&hellip;</option>
-      </select>
+      <button type="button" class="btn-secondary" onclick="loadExample()">Load sample (8 patients)</button>
       <button class="btn-secondary" onclick="addBlank()">Add manually</button>
       <button class="btn-clear" onclick="clearAll()">Clear</button>
     </div>
@@ -55,28 +54,88 @@
 <script>
 let allPatients = [];
 
-// Load saved shortcuts into the "Insert shortcut..." dropdown
-(async function loadShortcuts() {
-  try {
-    const resp = await fetch("{% url 'xray:shortcuts_api' %}");
-    const data = await resp.json();
-    const select = document.getElementById("shortcutSelect");
-    data.shortcuts.forEach(s => {
-      const opt = document.createElement("option");
-      opt.value = s.output_text;
-      opt.textContent = s.label;
-      select.appendChild(opt);
-    });
-    select.addEventListener("change", () => {
-      if (!select.value) return;
-      const textarea = document.getElementById("rawInput");
-      const insertion = (textarea.value.trim() ? "\n" : "") + select.value;
-      textarea.value += insertion;
-      select.value = "";
-      textarea.focus();
-    });
-  } catch (e) { /* non-critical — dropdown just stays empty */ }
-})();
+const TEXT_LIMIT = {{ text_limit }};
+
+function updateTextCount() {
+  const length = document.getElementById("rawInput").value.length;
+  const near = length >= TEXT_LIMIT * 0.8, over = length > TEXT_LIMIT;
+  document.getElementById("textCount").textContent = `${length.toLocaleString()} / ${TEXT_LIMIT.toLocaleString()} characters`;
+  const warning = document.getElementById("textWarning");
+  warning.textContent = over
+    ? "Over the text limit: the AI reply may be cut off. Parse fewer patients at a time."
+    : near ? "Approaching the text limit. Consider parsing the remaining patients separately." : "";
+  warning.classList.toggle("over", over);
+  warning.hidden = !near;
+}
+document.getElementById("rawInput").addEventListener("input", updateTextCount);
+
+// Sample dictation in the reference tool's format, with made-up names.
+const EXAMPLE = `3/9/2026
+16626 Abad,Luis Andres 16/M Cxr last xray 01/05/26 PTB W/Film Comparison
+16627 Bautista,Alma Marie 23/F Cxr back pain
+16628 Cordero,Shiela Ann 39/F Cxr Left side pain
+16629 Dizon,Arnel 51/M Cxr Hemophysis
+16630 Enriquez,Marites 46/F Cxr last xray 12/26/25 PTB W/Film Comparison
+16631 Francisco,Teodoro 51/M Cxr DOB
+16632 Gatchalian,Cecilia 35/F Cxr Upper back pain
+16633 Hilario,Efren 71/M Cxr Cough for 2 Weeks
+
+
+Abad
+Last examination  02-05-26 reviewed present film show clearing in the left upper lungfield kochs infiltrates
+Hne
+Dsi
+Impression
+Healed kochs infection
+
+Bautsta
+There are suspicious infiltrates noted in both upper lobes
+Hne
+Dsi
+Suggest apicolordotic view
+
+Cordero
+Normal chest
+
+Dizon
+There are hazed infiltrates noted in the rt upper lf
+Hazy and reticular infiltrates are noted in the rt lower lf
+Hne
+Dsi
+Impression
+Kochs infection rt upper lf
+Pneumonia rt lower lf
+
+Enriquez
+Last examination 12-26-25 reviewed present film show clearing in the previously noted kochs pneumonia
+Hne
+Dsi
+Impression
+Healed kochs pneumonia
+
+Fransisco
+Take apicolordotic view
+
+Gatchalyan
+There are few reticulohazed infiltrates noted in the left upper lf
+Hne
+Dsi
+Impression
+Kochs infection left upper lf
+
+Hilaryo
+There are hazy densities noted in both lower lfs
+Hne
+Dsi
+Impression
+Pneumonia both lower lfs`;
+
+function loadExample() {
+  const box = document.getElementById("rawInput");
+  if (box.value.trim() && !confirm("Replace the text in Step 1 with the sample?")) return;
+  box.value = EXAMPLE;
+  updateTextCount();
+}
 
 function clearAll() {
   document.getElementById("rawInput").value = "";
@@ -85,6 +144,7 @@ function clearAll() {
   document.getElementById("badge1").className = "step-badge active";
   document.getElementById("badge2").className = "step-badge";
   showError(""); allPatients = [];
+  updateTextCount();
 }
 
 function showError(msg) {
@@ -150,7 +210,10 @@ function buildPatientHTML(p, i) {
     <div class="output-card">
       <div class="output-card-header">
         <span>${esc(p.name)}</span>
-        <button type="button" class="header-btn" onclick="toggleEdit(${i})" id="editToggle_${i}">Edit</button>
+        <span class="card-actions">
+          <button type="button" class="header-btn danger" onclick="removeReport(${i})">Delete</button>
+          <button type="button" class="header-btn" onclick="toggleEdit(${i})" id="editToggle_${i}">Edit</button>
+        </span>
       </div>
       <div class="output-card-body">
         <div class="patient-match" id="patientMatch_${i}">
@@ -197,17 +260,41 @@ function toggleEdit(i) {
   form.classList.toggle("visible");
 }
 
+// Copies an edit form back into the parsed data.
+function readEditForm(i) {
+  const fields = { name: "name", case_no: "case", age: "age", sex: "sex", date_of_exam: "date",
+                   examination: "exam", report: "report", impression: "impression" };
+  for (const [key, id] of Object.entries(fields)) {
+    allPatients[i][key] = document.getElementById(`e_${id}_${i}`).value;
+  }
+}
+
+// Keeps edits still open on any card, so re-drawing or saving never drops them.
+function keepOpenEdits() {
+  allPatients.forEach((p, i) => {
+    if (document.getElementById(`editForm_${i}`)?.classList.contains("visible")) readEditForm(i);
+  });
+}
+
 function applyEdit(i) {
-  allPatients[i].name = document.getElementById(`e_name_${i}`).value;
-  allPatients[i].case_no = document.getElementById(`e_case_${i}`).value;
-  allPatients[i].age = document.getElementById(`e_age_${i}`).value;
-  allPatients[i].sex = document.getElementById(`e_sex_${i}`).value;
-  allPatients[i].date_of_exam = document.getElementById(`e_date_${i}`).value;
-  allPatients[i].examination = document.getElementById(`e_exam_${i}`).value;
-  allPatients[i].report = document.getElementById(`e_report_${i}`).value;
-  allPatients[i].impression = document.getElementById(`e_impression_${i}`).value;
+  readEditForm(i);
   redrawCard(i);
   showToast("Changes applied for " + allPatients[i].name);
+}
+
+function removeReport(i) {
+  if (!confirm(`Delete the parsed result for ${allPatients[i].name || "this patient"}?`)) return;
+  keepOpenEdits();
+  allPatients.splice(i, 1);
+  renderAll(false);
+  if (allPatients.length) {
+    switchTab(Math.min(i, allPatients.length - 1));
+  } else {
+    document.getElementById("emptyState").style.display = "flex";
+    document.getElementById("resultSection").style.display = "none";
+    document.getElementById("badge1").className = "step-badge active";
+    document.getElementById("badge2").className = "step-badge";
+  }
 }
 
 function redrawCard(i) {
@@ -283,7 +370,8 @@ async function autoMatchPatient(i) {
   if (!lastName) return;
   try {
     const matches = (await searchPatients(lastName)).filter(pt => nameKey(pt.name) === nameKey(p.name));
-    if (matches.length !== 1 || p.patient_id) return;
+    i = allPatients.indexOf(p); // cards may have been deleted while searching
+    if (i < 0 || matches.length !== 1 || p.patient_id) return;
     p.patient_id = matches[0].id;
     p.patient_label = `${matches[0].code} - ${matches[0].name}`;
     document.getElementById(`patientSearch_${i}`).value = p.patient_label;
@@ -313,6 +401,7 @@ function showResults() {
 }
 
 async function saveReports(generate) {
+  keepOpenEdits();
   if (!allPatients.length) return;
   const buttons = [document.getElementById("generateBtn"), document.getElementById("saveBtn")];
   buttons.forEach(b => (b.disabled = true));
@@ -331,7 +420,7 @@ async function saveReports(generate) {
       if (pdf.ok) {
         const url = URL.createObjectURL(await pdf.blob());
         window.open(url, "_blank");
-        const a = document.createElement("a"); a.href = url; a.download = "xray_result.pdf"; a.click();
+        const a = document.createElement("a"); a.href = url; a.download = "overlay_template.pdf"; a.click();
       } else {
         alert("Saved, but the result could not be generated. Try again from History.");
       }

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>Edit Group ({{ formset.total_form_count }})</h1>
+  <a href="{{ back }}" class="btn-clear">Back to History</a>
+</div>
+<form method="post" class="xr-group-form">
+  {% csrf_token %}
+  {{ formset.management_form }}
+  <input type="hidden" name="next" value="{{ back }}">
+  {{ formset.non_form_errors }}
+  {% for form in formset %}
+  <section class="xray-panel xr-edit-row">
+    {{ form.id }}{{ form.patient }}
+    <h2>{% if form.instance.case_number %}Case {{ form.instance.case_number }}: {% endif %}{{ form.instance.sname }}</h2>
+    {% if form.errors %}
+      <div class="field-error">{% for name, errors in form.errors.items %}<div>{{ name }}: {{ errors|join:", " }}</div>{% endfor %}</div>
+    {% endif %}
+    <div class="form-row">
+      <label>Linked patient</label>
+      <input type="text" class="xr-patient" autocomplete="off" placeholder="Search patient by name or code..."
+             value="{% if form.instance.patient %}{{ form.instance.patient.code }} - {{ form.instance.patient.name }}{% endif %}">
+      <div class="autocomplete-list"></div>
+      <div class="patient-match-status"></div>
+    </div>
+    <div class="xr-edit-grid">
+      <div class="form-row"><label for="{{ form.case_number.id_for_label }}">Case No.</label>{{ form.case_number }}</div>
+      <div class="form-row xr-wide"><label for="{{ form.sname.id_for_label }}">Name</label>{{ form.sname }}</div>
+      <div class="form-row"><label for="{{ form.age.id_for_label }}">Age</label>{{ form.age }}</div>
+      <div class="form-row"><label for="{{ form.sex.id_for_label }}">Sex</label>{{ form.sex }}</div>
+      <div class="form-row"><label for="{{ form.date_of_exam.id_for_label }}">Date of exam</label>{{ form.date_of_exam }}</div>
+      <div class="form-row xr-wide"><label for="{{ form.examination.id_for_label }}">Examination</label>{{ form.examination }}</div>
+      <div class="form-row"><label for="{{ form.status.id_for_label }}">Status</label>{{ form.status }}</div>
+    </div>
+    <div class="form-row"><label for="{{ form.report.id_for_label }}">Report</label>{{ form.report }}</div>
+    <div class="form-row"><label for="{{ form.impression.id_for_label }}">Impression</label>{{ form.impression }}</div>
+  </section>
+  {% endfor %}
+  <div class="form-actions xr-edit-actions">
+    <button type="submit" class="btn-primary">Save all changes</button>
+    <a href="{{ back }}" class="btn-clear">Cancel</a>
+  </div>
+</form>
+
+<script>
+document.querySelectorAll(".xr-edit-row").forEach(row => {
+  const hidden = row.querySelector('input[name$="-patient"]');
+  const search = row.querySelector(".xr-patient");
+  const list = row.querySelector(".autocomplete-list");
+  const state = row.querySelector(".patient-match-status");
+  const field = name => row.querySelector(`[name$="-${name}"]`);
+  const showLink = () => {
+    state.textContent = hidden.value ? "Linked to a patient record." : "UNLINKED: pick a patient from the list to link.";
+    state.classList.toggle("linked", !!hidden.value);
+  };
+  showLink();
+
+  let debounce;
+  search.addEventListener("input", () => {
+    clearTimeout(debounce);
+    hidden.value = "";
+    showLink();
+    const q = search.value.trim();
+    list.innerHTML = "";
+    if (!q) return;
+    debounce = setTimeout(async () => {
+      const data = await (await fetch(`/api/patients/autocomplete/?q=${encodeURIComponent(q)}`)).json();
+      list.innerHTML = "";
+      data.results.forEach(p => {
+        const item = document.createElement("div");
+        item.className = "autocomplete-item";
+        item.textContent = `${p.code} — ${p.name}`;
+        item.addEventListener("click", () => {
+          hidden.value = p.id;
+          search.value = `${p.code} - ${p.name}`;
+          list.innerHTML = "";
+          field("sname").value = p.name;
+          if (p.age !== null) field("age").value = p.age;
+          if (p.sex) field("sex").value = p.sex;
+          showLink();
+        });
+        list.appendChild(item);
+      });
+    }, 250);
+  });
+});
+</script>
+{% endblock %}

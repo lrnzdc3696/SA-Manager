@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import zipfile
@@ -9,18 +10,44 @@ from django.http import HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 
 from .models import BackupRecord
-from .services import create_backup_file
+from .services import create_backup_file, BACKUP_APPS
 from apps.core.models import log_action
-from apps.accounts.decorators import admin_required
+from apps.settings_app.models import SystemSettings
 
 
-@admin_required
+# Set on the admin-only AI & System page, so a restore without login keeps them.
+ADMIN_ONLY_SETTINGS = ["grok_api_key_encrypted", "groq_model", "grok_prompt", "pdf_root_folder"]
+
+
+class RestoreRefused(Exception):
+    pass
+
+
+def _limit_to_clinic_data(data_json):
+    """
+    Anyone can restore a backup, so without an admin login the file may only
+    contain clinic records (never user accounts) and cannot change the
+    admin-only settings.
+    """
+    objects = json.loads(data_json)
+    current = SystemSettings.load()
+    for obj in objects:
+        label = str(obj.get("model", "")).lower()
+        if label not in BACKUP_APPS:
+            raise RestoreRefused(
+                f"This file contains '{label}' data. Log in as admin to restore it."
+            )
+        if label == "settings_app.systemsettings":
+            for field in ADMIN_ONLY_SETTINGS:
+                obj["fields"][field] = getattr(current, field)
+    return json.dumps(objects)
+
+
 def backup_list(request):
     backups = BackupRecord.objects.all()
     return render(request, "backups/list.html", {"backups": backups})
 
 
-@admin_required
 def backup_create(request):
     if request.method != "POST":
         return redirect("backups:list")
@@ -32,7 +59,6 @@ def backup_create(request):
     return redirect("backups:list")
 
 
-@admin_required
 def backup_download(request, pk):
     record = get_object_or_404(BackupRecord, pk=pk)
     try:
@@ -45,7 +71,6 @@ def backup_download(request, pk):
         return redirect("backups:list")
 
 
-@admin_required
 def backup_restore(request):
     """
     Loads a previously-downloaded backup .zip back into the database.
@@ -60,11 +85,16 @@ def backup_restore(request):
             with zipfile.ZipFile(uploaded) as zf:
                 with zf.open("data.json") as jf:
                     data_json = jf.read().decode("utf-8")
+                if not request.user.is_authenticated:
+                    data_json = _limit_to_clinic_data(data_json)
 
-                reports_root = os.path.join(settings.MEDIA_ROOT, "reports")
+                reports_root = os.path.realpath(os.path.join(settings.MEDIA_ROOT, "reports"))
                 for name in zf.namelist():
                     if name.startswith("reports/") and not name.endswith("/"):
-                        target = os.path.join(settings.MEDIA_ROOT, name)
+                        target = os.path.realpath(os.path.join(settings.MEDIA_ROOT, name))
+                        # A crafted zip must not write outside the reports folder.
+                        if not target.startswith(reports_root + os.sep):
+                            continue
                         os.makedirs(os.path.dirname(target), exist_ok=True)
                         with zf.open(name) as src, open(target, "wb") as dst:
                             dst.write(src.read())
@@ -78,6 +108,8 @@ def backup_restore(request):
             management.call_command("loaddata", tmp_path, ignorenonexistent=True)
             log_action(request, "restore", "Backup", uploaded.name)
             messages.success(request, "Backup restored successfully.")
+        except RestoreRefused as exc:
+            messages.error(request, str(exc))
         except (zipfile.BadZipFile, KeyError) as exc:
             messages.error(request, f"That doesn't look like a valid SA Systems backup file: {exc}")
         except Exception as exc:  # noqa: BLE001 — surface any restore failure clearly, don't crash

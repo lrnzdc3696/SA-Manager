@@ -72,7 +72,7 @@
     window.open(url, "_blank");
     const a = document.createElement("a");
     a.href = url;
-    a.download = "xray_result.pdf";
+    a.download = "overlay_template.pdf";
     a.click();
   }
 
@@ -83,12 +83,23 @@
     if (t.closest(".xr-toggle")) {
       const toggle = t.closest(".xr-toggle");
       setOpen(toggle.closest(".xr-group"), toggle.getAttribute("aria-expanded") !== "true");
+    } else if (t.closest(".xr-group-edit")) {
+      const group = t.closest(".xr-group");
+      const back = new URL(currentUrl, location.href);
+      back.searchParams.set("open", group.dataset.key);
+      location.href = `${box.dataset.editUrl}?` + new URLSearchParams({
+        ids: idsIn(group).join(","), next: back.pathname + back.search,
+      });
     } else if (t.closest(".xr-group-generate")) {
       act("generate", idsIn(t.closest(".xr-group")));
     } else if (t.closest(".xr-row-generate")) {
       act("generate", [t.closest(".xr-row-generate").dataset.id]);
     } else if (t.closest(".xr-row-delete")) {
       act("delete", [t.closest(".xr-row-delete").dataset.id]);
+    } else if (!t.closest("a, button, select, input, label")) {
+      // Clicking anywhere else on a row ticks it.
+      const check = t.closest("tbody tr")?.querySelector(".xr-check");
+      if (check) { check.checked = !check.checked; refreshSelection(); }
     }
   });
 

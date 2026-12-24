@@ -15,7 +15,7 @@
 * 💾 Database backup and restore
 * 🗑️ Trash system for recoverable deletions
 * 🔐 Role-based permissions (Staff & Admin)
-* ⚙️ Configurable system settings, abbreviations, and X-ray shortcuts
+* ⚙️ Configurable system settings and X-ray parsing
 
 ## Technology Stack
 

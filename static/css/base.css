@@ -156,8 +156,8 @@ a { color: var(--accent); }
 }
 .btn-secondary:hover, .btn-feature:hover { background: var(--light-blue); transform: translateY(-1px); }
 
-.btn-clear { color: var(--muted); text-decoration: none; margin-left: 4px; font-size: 0.88rem; align-self: center; }
-.btn-clear:hover { color: var(--red); }
+.btn-clear { display: inline-flex; align-items: center; justify-content: center; align-self: center; min-height: 38px; padding: 8px 16px; margin-left: 4px; background: transparent; border: 1.5px solid var(--border); border-radius: var(--radius-sm); color: var(--muted); font-family: var(--sans); font-size: 0.86rem; font-weight: 600; text-decoration: none; cursor: pointer; }
+.btn-clear:hover { color: var(--red); border-color: var(--red); }
 
 .btn-danger-outline { border-color: var(--red) !important; color: var(--red) !important; }
 .btn-danger-outline:hover { background: var(--red-light) !important; }
@@ -391,8 +391,7 @@ textarea.mono-textarea { min-height: 300px; line-height: 1.6; margin-bottom: 0; 
 /* ============================================================
    X-RAY BATCH TOOL -- ported from the reference tool's two-panel UI
    ============================================================ */
-.xray-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
-@media (max-width: 860px) { .xray-layout { grid-template-columns: 1fr; } }
+.xray-layout { display: flex; flex-direction: column; gap: 20px; }
 .xray-panel { background: var(--card-bg); border: 1.5px solid var(--border); border-radius: var(--radius); padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: var(--shadow); }
 
 .panel-header { display: flex; align-items: center; gap: 10px; padding-bottom: 14px; border-bottom: 2px solid var(--border); }
@@ -468,8 +467,6 @@ a.tab-btn { text-decoration: none; }
 @media (max-width: 760px) { .chart-grid { grid-template-columns: 1fr; } }
 
 /* -- X-RAY HISTORY -- */
-#xr-filters { justify-content: flex-start; align-items: flex-end; }
-#xr-filters .unified-search { flex-basis: 100%; }
 .xr-select { padding: 7px 10px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--input-bg); color: var(--text); font-family: var(--sans); font-size: 0.85rem; cursor: pointer; }
 .xr-select:disabled { opacity: 0.5; cursor: not-allowed; }
 .xr-bulk { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; font-size: 0.88rem; }
@@ -484,3 +481,44 @@ a.tab-btn { text-decoration: none; }
 .xr-toggle[aria-expanded="true"]::before { content: "\25BE"; }
 .xr-group-body { padding: 0 10px 10px; }
 .xr-table-wrap { overflow-x: auto; }
+/* Action cells stay real table cells, so the row divider lines up. */
+td.row-actions { display: table-cell; white-space: nowrap; vertical-align: middle; }
+td.row-actions > * + * { margin-left: 8px; }
+
+.xr-toolbar { background: var(--card-bg); border: 1.5px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 12px; }
+.xr-toolbar-top { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.xr-toolbar-top .unified-search { flex: 1 1 320px; margin: 0; }
+.xr-segmented { display: inline-flex; border: 1.5px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.xr-segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.xr-segmented span { display: block; padding: 10px 18px; font-size: 0.86rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+.xr-segmented input:checked + span { background: var(--accent); color: #fff; }
+.xr-segmented input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -4px; }
+.xr-toolbar-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; }
+.xr-toolbar-filters label { display: flex; flex-direction: column; gap: 4px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.xr-toolbar-filters .xr-select { width: 100%; box-sizing: border-box; }
+.xr-toolbar-filters .btn-clear { margin: 0; align-self: end; }
+.xr-select { min-height: 38px; }
+.xr-bulk-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.xr-hit { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; min-width: 36px; cursor: pointer; }
+.xr-hit input { width: 20px; height: 20px; margin: 0 8px; cursor: pointer; accent-color: var(--accent); }
+.xr-check-cell { width: 1%; }
+.xr-table-wrap tbody tr { cursor: pointer; }
+.xr-case { font-weight: 700; font-size: 1rem; }
+#xr-results .pagination { justify-content: center; }
+#xr-results .pagination .pg-summary { display: none; }
+#xr-results .pagination a, #xr-results .pagination span { min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.xr-page-summary { text-align: center; font-size: 0.82rem; margin: 10px 0 0; }
+
+.text-count { font-size: 0.78rem; text-align: right; }
+.text-warning { border: 1.5px solid var(--amber); color: var(--amber); border-radius: var(--radius-sm); padding: 9px 12px; font-size: 0.86rem; font-weight: 600; }
+.text-warning.over { border-color: var(--red); color: var(--red); }
+.card-actions { display: inline-flex; gap: 8px; }
+.header-btn.danger:hover { background: var(--red); color: #fff; }
+
+.xr-edit-row { margin-bottom: 16px; }
+.xr-edit-row h2 { margin: 0; font-size: 1rem; }
+.xr-edit-row input, .xr-edit-row select, .xr-edit-row textarea { width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--input-bg); color: var(--text); font-family: var(--sans); font-size: 0.9rem; }
+.xr-edit-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.xr-edit-grid .xr-wide { grid-column: span 2; }
+@media (max-width: 640px) { .xr-edit-grid { grid-template-columns: 1fr 1fr; } }
+.xr-edit-actions { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; }

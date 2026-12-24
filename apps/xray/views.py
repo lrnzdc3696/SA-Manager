@@ -5,18 +5,22 @@ from datetime import datetime
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Count, Max, Min, Q
+from django.db.models.functions import Length
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
 from apps.patients.models import Patient
 from apps.accounts.decorators import admin_required
 from apps.core.models import log_action
-from .models import XRayResult, XRayBatch, XRayShortcut, Abbreviation
+from .models import XRayResult, XRayBatch
 from .groq_client import parse_xray_text, GroqParseError
 from .pdf import generate_overlay_buffer, PdfGenerationError
-from .forms import XRayResultForm, XRayShortcutForm, AbbreviationForm
+from .forms import XRayResultForm, XRayGroupFormSet
 
 STATUS_LABELS = dict(XRayResult.STATUS_CHOICES)
 
@@ -46,6 +50,19 @@ SORTS = {
     ],
 }
 PAGE_SIZES = {"group": 20, "individual": 25, "date": 15}
+PAGE_NOUNS = {"group": "groups", "individual": "results", "date": "dates"}
+
+# Characters of dictation that fit comfortably in one AI reply (4000 tokens,
+# roughly 15 patients). The page warns from 80% of this.
+RAW_TEXT_LIMIT = 4000
+
+
+def _group_title(rows):
+    """Exam date (or date range) followed by the patients' last names."""
+    first, last = min(r.date_of_exam for r in rows), max(r.date_of_exam for r in rows)
+    date = f"{first:%b %d, %Y}" if first == last else f"{first:%b %d, %Y} to {last:%b %d, %Y}"
+    names = ", ".join(r.sname.split(",")[0].strip() for r in rows)
+    return f"{date}: {names}"
 
 
 def _parse_date(text):
@@ -121,11 +138,7 @@ def _grouped_page(results, view, ordering, page_number):
         elif key is None:
             title, slug = "Not in a group", "none"
         else:
-            saved = timezone.localtime(min(r.created_at for r in rows))
-            names = ", ".join(r.sname for r in rows[:3])
-            if len(rows) > 3:
-                names += f" +{len(rows) - 3} more"
-            title, slug = f"{names} — saved {saved:%b %d, %Y %H:%M}", str(key)
+            title, slug = _group_title(rows), str(key)
         groups.append(_summarise(slug, title, rows))
     return page_obj, groups
 
@@ -142,7 +155,14 @@ def xray_list(request):
 
     results = _filtered_results(request.GET)
     if view == "individual":
-        ordered = results.order_by(sorts[sort_key], "-created_at")
+        order = sorts[sort_key]
+        if order.lstrip("-") == "case_number":
+            # Shorter first, so case 99 sorts before case 100.
+            direction = "-" if order.startswith("-") else ""
+            length = Length("case_number").desc() if direction else Length("case_number").asc()
+            ordered = results.order_by(length, order, "-created_at")
+        else:
+            ordered = results.order_by(order, Length("case_number"), "case_number", "-created_at")
         page_obj = Paginator(ordered, PAGE_SIZES[view]).get_page(request.GET.get("page"))
         groups = None
     else:
@@ -152,6 +172,7 @@ def xray_list(request):
         "page_obj": page_obj,
         "groups": groups,
         "view": view,
+        "page_noun": PAGE_NOUNS[view],
         "sort_key": sort_key,
         "sort_options": [(key, label) for key, label, _order in SORTS[view]],
         "status_choices": XRayResult.STATUS_CHOICES,
@@ -165,9 +186,10 @@ def xray_list(request):
     return render(request, "xray/list.html", context)
 
 
+@ensure_csrf_cookie  # the page saves by fetch(), so it must set the cookie itself
 def xray_create(request):
     """Add New Report: paste, parse, review and link, then save."""
-    return render(request, "xray/create.html")
+    return render(request, "xray/create.html", {"text_limit": RAW_TEXT_LIMIT})
 
 
 @require_POST
@@ -217,7 +239,7 @@ def xray_save(request):
             batch=batch,
             sname=text("name") or (patient.name if patient else "Unknown"),
             age=int(age.group()) if age else (patient.age if patient else None) or 0,
-            sex=sex if sex in ("M", "F") else "M",
+            sex=sex if sex in ("M", "F") else "",  # blank prints blank
             case_number=text("case_no"),
             date_of_exam=_parse_date(text("date_of_exam")) or timezone.localdate(),
             examination=text("examination"),
@@ -253,7 +275,7 @@ def xray_bulk_action(request):
         selected.filter(status="created").update(status="printed", updated_at=timezone.now())
         response = HttpResponse(buffer.getvalue(), content_type="application/pdf")
         response["Content-Disposition"] = (
-            f'attachment; filename="xray_result_{timezone.localtime():%Y%m%d_%H%M%S}.pdf"'
+            'attachment; filename="overlay_template.pdf"'
         )
         return response
 
@@ -270,6 +292,29 @@ def xray_bulk_action(request):
         return JsonResponse({"success": True, "count": len(results)})
 
     return JsonResponse({"success": False, "error": "Unknown action."}, status=400)
+
+
+def xray_group_edit(request):
+    """Edit several results (a group, a date) on one page: ?ids=1,2,3"""
+    ids = [int(i) for i in request.GET.get("ids", "").split(",") if i.isdigit()]
+    queryset = XRayResult.objects.select_related("patient").filter(pk__in=ids).order_by("pk")
+    back = request.POST.get("next") or request.GET.get("next") or ""
+    if not url_has_allowed_host_and_scheme(back, {request.get_host()}):
+        back = reverse("xray:list")
+    if not queryset:
+        messages.error(request, "Those X-ray results no longer exist.")
+        return redirect(back)
+
+    formset = XRayGroupFormSet(request.POST or None, queryset=queryset)
+    if request.method == "POST" and formset.is_valid():
+        changed = formset.save()
+        log_action(request, "update", "XRayResult", f"{len(changed)} edited as a group")
+        unlinked = sum(1 for form in formset if not form.instance.patient_id)
+        messages.success(request, f"Saved changes to {len(changed)} X-ray result(s).")
+        if unlinked:
+            messages.error(request, f"{unlinked} in this group UNLINKED (no patient record).")
+        return redirect(back)
+    return render(request, "xray/group_edit.html", {"formset": formset, "back": back})
 
 
 def xray_detail(request, pk):
@@ -319,80 +364,3 @@ def xray_permanent_delete(request, pk):
     xray.delete()
     messages.success(request, "X-ray result permanently deleted.")
     return redirect("core:trash")
-
-
-# --- Reference: Shortcuts & Abbreviations (Staff Settings, per original spec) --
-
-def reference_home(request):
-    shortcuts = XRayShortcut.objects.all()
-    abbreviations = Abbreviation.objects.all()
-    return render(request, "xray/reference.html", {
-        "shortcuts": shortcuts, "abbreviations": abbreviations,
-        "shortcut_form": XRayShortcutForm(), "abbreviation_form": AbbreviationForm(),
-    })
-
-
-def shortcut_create(request):
-    if request.method == "POST":
-        form = XRayShortcutForm(request.POST)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Shortcut added.")
-        else:
-            messages.error(request, "Couldn't save shortcut: " + "; ".join(
-                f"{f}: {', '.join(e)}" for f, e in form.errors.items()
-            ))
-    return redirect("xray:reference")
-
-
-def shortcut_update(request, pk):
-    shortcut = get_object_or_404(XRayShortcut, pk=pk)
-    if request.method == "POST":
-        form = XRayShortcutForm(request.POST, instance=shortcut)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Shortcut updated.")
-    return redirect("xray:reference")
-
-
-@require_POST
-def shortcut_delete(request, pk):
-    get_object_or_404(XRayShortcut, pk=pk).delete()
-    messages.success(request, "Shortcut removed.")
-    return redirect("xray:reference")
-
-
-def abbreviation_create(request):
-    if request.method == "POST":
-        form = AbbreviationForm(request.POST)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Abbreviation added.")
-        else:
-            messages.error(request, "Couldn't save abbreviation: " + "; ".join(
-                f"{f}: {', '.join(e)}" for f, e in form.errors.items()
-            ))
-    return redirect("xray:reference")
-
-
-def abbreviation_update(request, pk):
-    abbreviation = get_object_or_404(Abbreviation, pk=pk)
-    if request.method == "POST":
-        form = AbbreviationForm(request.POST, instance=abbreviation)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Abbreviation updated.")
-    return redirect("xray:reference")
-
-
-@require_POST
-def abbreviation_delete(request, pk):
-    get_object_or_404(Abbreviation, pk=pk).delete()
-    messages.success(request, "Abbreviation removed.")
-    return redirect("xray:reference")
-
-
-def shortcuts_api(request):
-    """Used by the batch-parse page to offer 'insert shortcut' into the raw textarea."""
-    data = list(XRayShortcut.objects.values("id", "label", "output_text"))
-    return JsonResponse({"shortcuts": data})

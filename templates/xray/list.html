@@ -7,59 +7,63 @@
     {% if unlinked_count %}
       <a href="?view=individual&amp;linked=no" class="btn-secondary btn-unlinked" title="Results not linked to a patient record">{{ unlinked_count }} Unlinked</a>
     {% endif %}
-    <a href="{% url 'xray:reference' %}" class="btn-clear">Shortcuts &amp; Abbreviations</a>
     <a href="{% url 'xray:create' %}" class="btn-primary">+ Add New Report</a>
   </div>
 </div>
 
-<form method="get" id="xr-filters" class="filter-bar">
-  <div class="unified-search">
-    <button type="submit" class="search-icon-btn" title="Search">{% include "partials/icon_search.html" %}</button>
-    <input type="text" name="q" id="xr-search" value="{{ filters.q }}" autocomplete="off"
-           placeholder="Search by name, code, case no. or date (MM/DD/YYYY)...">
+<form method="get" id="xr-filters" class="xr-toolbar">
+  <div class="xr-toolbar-top">
+    <div class="unified-search">
+      <button type="submit" class="search-icon-btn" title="Search">{% include "partials/icon_search.html" %}</button>
+      <input type="text" name="q" id="xr-search" value="{{ filters.q }}" autocomplete="off"
+             placeholder="Search by case no., name, code or date (MM/DD/YYYY)">
+    </div>
+    <div class="xr-segmented" role="radiogroup" aria-label="Show by">
+      <label><input type="radio" name="view" value="group" {% if view == "group" %}checked{% endif %}><span>Group</span></label>
+      <label><input type="radio" name="view" value="individual" {% if view == "individual" %}checked{% endif %}><span>Individual</span></label>
+      <label><input type="radio" name="view" value="date" {% if view == "date" %}checked{% endif %}><span>Date</span></label>
+    </div>
   </div>
-  <div class="date-field"><label>Show by</label>
-    <select name="view" class="xr-select">
-      <option value="group" {% if view == "group" %}selected{% endif %}>Group</option>
-      <option value="individual" {% if view == "individual" %}selected{% endif %}>Individual</option>
-      <option value="date" {% if view == "date" %}selected{% endif %}>Date</option>
-    </select>
+  <div class="xr-toolbar-filters">
+    <label>Sort
+      <select name="sort" class="xr-select">
+        {% for key, label in sort_options %}<option value="{{ key }}" {% if key == sort_key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Status
+      <select name="status" class="xr-select">
+        <option value="">All</option>
+        {% for key, label in status_choices %}<option value="{{ key }}" {% if filters.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Patient link
+      <select name="linked" class="xr-select">
+        <option value="">All</option>
+        <option value="yes" {% if filters.linked == "yes" %}selected{% endif %}>Linked</option>
+        <option value="no" {% if filters.linked == "no" %}selected{% endif %}>Unlinked</option>
+      </select>
+    </label>
+    <label>Exam date from<input type="date" name="date_from" class="xr-select" value="{{ filters.date_from }}"></label>
+    <label>To<input type="date" name="date_to" class="xr-select" value="{{ filters.date_to }}"></label>
+    <a href="?view={{ view }}" class="btn-clear">Reset filters</a>
   </div>
-  <div class="date-field"><label>Sort</label>
-    <select name="sort" class="xr-select">
-      {% for key, label in sort_options %}<option value="{{ key }}" {% if key == sort_key %}selected{% endif %}>{{ label }}</option>{% endfor %}
-    </select>
-  </div>
-  <div class="date-field"><label>Status</label>
-    <select name="status" class="xr-select">
-      <option value="">All</option>
-      {% for key, label in status_choices %}<option value="{{ key }}" {% if filters.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
-    </select>
-  </div>
-  <div class="date-field"><label>Patient link</label>
-    <select name="linked" class="xr-select">
-      <option value="">All</option>
-      <option value="yes" {% if filters.linked == "yes" %}selected{% endif %}>Linked</option>
-      <option value="no" {% if filters.linked == "no" %}selected{% endif %}>Unlinked</option>
-    </select>
-  </div>
-  <div class="date-field"><label>From</label><input type="date" name="date_from" value="{{ filters.date_from }}"></div>
-  <div class="date-field"><label>To</label><input type="date" name="date_to" value="{{ filters.date_to }}"></div>
 </form>
 
 <div class="xr-bulk">
-  <label><input type="checkbox" id="xr-select-all"> Select all on page</label>
+  <label class="xr-hit"><input type="checkbox" id="xr-select-all"> Select all on page</label>
   <span class="muted" id="xr-count">0 selected</span>
-  <button type="button" class="btn-primary" data-bulk="generate" disabled>Generate result</button>
-  <select class="xr-select" id="xr-bulk-status" aria-label="Set status of selected" disabled>
-    <option value="">Set status&hellip;</option>
-    {% for key, label in status_choices %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
-  </select>
-  <button type="button" class="btn-secondary btn-danger-outline" data-bulk="delete" disabled>Delete</button>
+  <div class="xr-bulk-actions">
+    <button type="button" class="btn-primary" data-bulk="generate" disabled>Generate result</button>
+    <select class="xr-select" id="xr-bulk-status" aria-label="Set status of selected" disabled>
+      <option value="">Set status&hellip;</option>
+      {% for key, label in status_choices %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+    </select>
+    <button type="button" class="btn-secondary btn-danger-outline" data-bulk="delete" disabled>Delete</button>
+  </div>
 </div>
 
 {% csrf_token %}
-<div id="xr-results" data-bulk-url="{% url 'xray:bulk' %}">
+<div id="xr-results" data-bulk-url="{% url 'xray:bulk' %}" data-edit-url="{% url 'xray:group_edit' %}">
   {% include "xray/_results.html" %}
 </div>
 <script src="{% static 'js/xray-history.js' %}"></script>

@@ -49,11 +49,8 @@ class TrashViewPermissionTests(TestCase):
         resp = self.client.get(reverse("core:trash"))
         self.assertEqual(resp.status_code, 302)
 
-    def test_staff_mode_blocked_from_backups(self):
-        resp = self.client.get(reverse("backups:list"))
-        self.assertEqual(resp.status_code, 302)
-        resp = self.client.post(reverse("backups:create"))
-        self.assertIn(reverse("accounts:login"), resp.url)
+    def test_staff_mode_can_open_backups(self):
+        self.assertEqual(self.client.get(reverse("backups:list")).status_code, 200)
 
     def test_admin_mode_sees_deleted_records(self):
         patient = Patient.objects.create(code=7003, name="In Trash", sex="F")

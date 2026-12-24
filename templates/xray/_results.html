@@ -5,7 +5,7 @@
   {% for group in groups %}
   <section class="xr-group" data-key="{{ group.key }}">
     <div class="xr-group-head">
-      <input type="checkbox" class="xr-group-check" aria-label="Select all in {{ group.title }}">
+      <label class="xr-hit"><input type="checkbox" class="xr-group-check" aria-label="Select all in {{ group.title }}"></label>
       <button type="button" class="xr-toggle" aria-expanded="{% if expand_all or group.key == open_key %}true{% else %}false{% endif %}">{{ group.title }}</button>
       <span class="summary-badge">{{ group.results|length }} patient{{ group.results|length|pluralize }}</span>
       {% if group.unlinked %}<span class="badge badge-warning">{{ group.unlinked }} unlinked</span>{% endif %}
@@ -13,6 +13,7 @@
         {% if not group.status %}<option value="" selected>Mixed</option>{% endif %}
         {% for key, label in status_choices %}<option value="{{ key }}" {% if group.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
+      <button type="button" class="btn-secondary xr-group-edit">Edit group</button>
       <button type="button" class="btn-secondary xr-group-generate">Generate result</button>
     </div>
     <div class="xr-group-body" {% if not expand_all and group.key != open_key %}hidden{% endif %}>
@@ -25,3 +26,6 @@
 {% endif %}
 
 {% render_pagination page_obj ajax=True %}
+{% if page_obj.paginator.count %}
+<p class="xr-page-summary muted">Showing {{ page_obj.start_index }}&ndash;{{ page_obj.end_index }} of {{ page_obj.paginator.count }} {{ page_noun }}</p>
+{% endif %}

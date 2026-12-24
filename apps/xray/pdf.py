@@ -42,7 +42,7 @@ def _patient_dict(x):
         return x
     return {
         "name": x.sname,
-        "age": x.age,
+        "age": x.age or "",
         "sex": x.sex,  # "M"/"F": the template's sex box is too narrow for the word
         "case_no": x.case_number,
         "date_of_exam": x.date_of_exam.strftime("%m/%d/%Y") if x.date_of_exam else "",

@@ -2,6 +2,7 @@
 {% block content %}
 <div class="page-header">
   <h1>
+    {% if xray.case_number %}Case {{ xray.case_number }} <span class="sep">|</span>{% endif %}
     {% if xray.patient %}
       {{ xray.patient.code }} <span class="sep">|</span> {{ xray.patient.name }}
     {% else %}
@@ -27,8 +28,8 @@
   <div><span class="muted">Status</span><div>{{ xray.get_status_display }}</div></div>
   <div><span class="muted">Linked patient</span><div>{% if xray.patient %}<a href="{% url 'patients:detail' xray.patient.pk %}">{{ xray.patient }}</a>{% else %}Unlinked{% endif %}</div></div>
   <div><span class="muted">Name</span><div>{{ xray.sname }}</div></div>
-  <div><span class="muted">Age</span><div>{{ xray.age }}</div></div>
-  <div><span class="muted">Sex</span><div>{{ xray.get_sex_display }}</div></div>
+  <div><span class="muted">Age</span><div>{{ xray.age|default:"—" }}</div></div>
+  <div><span class="muted">Sex</span><div>{{ xray.get_sex_display|default:"—" }}</div></div>
   <div><span class="muted">Case No.</span><div>{{ xray.case_number|default:"—" }}</div></div>
   <div><span class="muted">Date of Exam</span><div>{{ xray.date_of_exam|date:"M d, Y" }}</div></div>
   <div><span class="muted">Examination</span><div>{{ xray.examination }}</div></div>

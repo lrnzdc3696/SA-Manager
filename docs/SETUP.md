@@ -464,3 +464,12 @@ No new migrations this round.
   Create one with `python manage.py createsuperuser`.
 - **Record codes** must be unique among active patients only. A record in Trash
   releases its code, and cannot be restored while another patient uses it.
+
+## X-ray editor, group editing and open backups (Dec 2026)
+
+- **Backups** need no admin login. A restore without login accepts clinic data
+  only and keeps the admin-only AI & System values.
+- **Shortcuts & Abbreviations** were removed. Their database tables are kept.
+- **Add New Report:** full-width steps, a sample button, a character-limit
+  warning (`RAW_TEXT_LIMIT` in `apps/xray/views.py`) and per-result Delete.
+- **History:** Edit group, date-and-last-name group titles, case number first.

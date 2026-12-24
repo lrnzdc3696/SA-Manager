@@ -17,18 +17,6 @@ class GroqParseError(Exception):
     pass
 
 
-def _abbreviation_glossary() -> str:
-    from .models import Abbreviation
-    pairs = list(Abbreviation.objects.values_list("short_form", "long_form"))
-    if not pairs:
-        return ""
-    lines = "\n".join(f"- {short} = {long}" for short, long in pairs)
-    return (
-        "\n\nThis clinic uses these abbreviations — expand them to their full "
-        f"form wherever they appear in the report or impression:\n{lines}"
-    )
-
-
 def parse_xray_text(raw_text: str) -> list[dict]:
     settings_obj = SystemSettings.load()
     api_key = decrypt_value(settings_obj.grok_api_key_encrypted)
@@ -42,7 +30,7 @@ def parse_xray_text(raw_text: str) -> list[dict]:
         "Authorization": f"Bearer {api_key}",
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
     }
-    prompt = settings_obj.grok_prompt + _abbreviation_glossary()
+    prompt = settings_obj.grok_prompt
     payload = {
         "model": settings_obj.groq_model or "openai/gpt-oss-120b",
         "messages": [
@@ -61,7 +49,12 @@ def parse_xray_text(raw_text: str) -> list[dict]:
         raise GroqParseError(f"Groq API error {response.status_code}: {response.text[:300]}")
 
     try:
-        content = response.json()["choices"][0]["message"]["content"]
+        choice = response.json()["choices"][0]
+        if choice.get("finish_reason") == "length":
+            raise GroqParseError(
+                "The text was too long and the AI reply was cut off. Parse fewer patients at a time."
+            )
+        content = choice["message"]["content"]
         content = re.sub(r"```json\s*|\s*```", "", content).strip()
         parsed = json.loads(content)
     except (KeyError, IndexError, json.JSONDecodeError) as exc:
