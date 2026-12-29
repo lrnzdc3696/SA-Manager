@@ -1,39 +1,67 @@
 """
-Renders a UAResult to the clinic's letterhead layout and produces a PDF file.
-
-Uses xhtml2pdf (pure Python, no system DLL dependencies) as the primary
-engine — this avoids the WeasyPrint + GTK/Cairo/Pango native-library install
-pain on Windows (the "libgobject-2.0-0" error). See docs/SETUP.md.
+Turns a UAResult into the clinic's printed report (long paper, 8.5 x 13 in)
+and saves the PDF. The drawing itself lives in layout.py.
 """
 import os
 from datetime import datetime
-from io import BytesIO
 
-from django.template.loader import render_to_string
 from apps.settings_app.models import SystemSettings
+
+# Model field -> label, for findings that are not on the standard sheet.
+EXTRA_FINDINGS = {
+    "wbc_clumps": "WBC in Clumps",
+    "uric_acid_crystals": "Uric Acid Crystals",
+    "wbc_casts": "WBC Casts",
+    "rbc_casts": "RBC Casts",
+    "calcium_oxalate_crystals": "Calcium Oxalate Crystals",
+    "triple_phosphate_crystals": "Triple Phosphate Crystals",
+    "ammonium_biurates": "Ammonium Biurates",
+    "hyaline_casts": "Hyaline Casts",
+    "dysmorphic_rbcs": "Dysmorphic RBCs",
+}
 
 
 class PdfGenerationError(Exception):
     """Raised when the PDF library isn't installed, or the file can't be written."""
 
 
-def render_ua_report_html(ua_result):
-    context = {
-        "ua": ua_result,
-        "clinic": SystemSettings.load(),
+def _report_data(ua):
+    clinic = SystemSettings.load()
+    d = ua.date_received
+    extra = [(label, getattr(ua, field)) for field, label in EXTRA_FINDINGS.items() if getattr(ua, field)]
+    extra += list((ua.custom_fields or {}).items())
+    data = {
+        "name": ua.name.upper(),
+        "age": f"{ua.age} Y/O",
+        "sex": ua.get_sex_display().upper(),
+        "physician": ua.requesting_physician.name.upper() if ua.requesting_physician else "",
+        "date_received": f"{d.month}/{d.day}/{d.year}" if d else "",
+        "amorphous_urates": ua.amorphous_urates_crystals,
+        "extra": extra,
     }
-    return render_to_string("ua/report.html", context)
+    for field in ("ph", "sugar", "protein", "specific_gravity", "pus_cells",
+                  "red_blood_cells", "mucous_thread", "epithelial_cells", "bacteria"):
+        data[field] = getattr(ua, field)
+    for field in ("clinic_name", "clinic_address", "clinic_tel", "medtech_name",
+                  "medtech_license_no", "physician_name", "physician_license_no"):
+        data[field] = getattr(clinic, field)
+    return data
+
+
+def build_ua_pdf(ua_result):
+    """Return the report as PDF bytes (nothing written to disk)."""
+    try:
+        from .layout import render_ua_pdf
+    except ImportError as exc:
+        raise PdfGenerationError("reportlab isn't installed. Run: pip install reportlab") from exc
+    try:
+        return render_ua_pdf(_report_data(ua_result))
+    except ValueError as exc:
+        raise PdfGenerationError(str(exc)) from exc
 
 
 def generate_ua_pdf(ua_result):
-    html_string = render_ua_report_html(ua_result)
-
-    try:
-        from xhtml2pdf import pisa
-    except ImportError as exc:
-        raise PdfGenerationError(
-            "xhtml2pdf isn't installed. Run: pip install xhtml2pdf"
-        ) from exc
+    content = build_ua_pdf(ua_result)
 
     settings_obj = SystemSettings.load()
     year = ua_result.date_received.year if ua_result.date_received else datetime.now().year
@@ -44,17 +72,13 @@ def generate_ua_pdf(ua_result):
     except OSError as exc:
         raise PdfGenerationError(f"Couldn't create folder {folder!r}: {exc}") from exc
 
-    filename = f"UA_{ua_result.patient.code}_{ua_result.pk}.pdf"
+    code = ua_result.patient.code if ua_result.patient else "UNLINKED"
+    filename = f"UA_{code}_{ua_result.pk}.pdf"
     filepath = os.path.join(folder, filename)
-
-    buffer = BytesIO()
-    result = pisa.CreatePDF(src=html_string, dest=buffer)
-    if result.err:
-        raise PdfGenerationError(f"PDF generation failed ({result.err} error(s)).")
 
     try:
         with open(filepath, "wb") as f:
-            f.write(buffer.getvalue())
+            f.write(content)
     except OSError as exc:
         raise PdfGenerationError(f"Couldn't write PDF to {filepath!r}: {exc}") from exc
 

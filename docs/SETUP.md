@@ -93,10 +93,10 @@ python manage.py migrate
   Bacteria on the report, only when filled in — plus a small "Add custom
   parameter" UI for anything outside the fixed field list (backed by the
   existing `custom_fields` JSON column).
-- **PDF/print report** — new `templates/ua/report.html` reproduces your
+- **PDF/print report** — `apps/ua/layout.py` draws your
   clinic's letterhead (name, address, tel, signature blocks, "NOT VALID
-  WITHOUT DRY SEAL"), rendered via WeasyPrint for downloadable PDFs and also
-  viewable directly in-browser for printing. Letterhead details (clinic
+  WITHOUT DRY SEAL") at exact coordinates on long paper (8.5 x 13 in), used
+  for both Print and Download PDF (print at "Actual size"). Letterhead details (clinic
   name/address/tel, medtech/physician name + license numbers) are now
   editable fields on `SystemSettings` — defaults match your uploaded example,
   but can be changed without touching code once the Settings UI exists (Phase 6).

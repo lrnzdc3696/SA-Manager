@@ -13,7 +13,7 @@ from apps.accounts.decorators import admin_required
 from .models import UAResult
 from apps.core.models import log_action
 from .forms import UAResultForm, OPTIONAL_FIELDS
-from .pdf import generate_ua_pdf, render_ua_report_html, PdfGenerationError
+from .pdf import generate_ua_pdf, build_ua_pdf, PdfGenerationError
 
 SORT_COLUMNS = {
     "code": ("code_asc", "code_desc"),
@@ -142,13 +142,16 @@ def ua_detail(request, pk):
 
 
 def ua_print(request, pk):
-    """Browser print view — same template used for the PDF, viewed directly."""
+    """Open the exact report PDF in the browser, ready to print."""
     ua = get_object_or_404(UAResult, pk=pk)
-    html = render_ua_report_html(ua)
-    # Wrap with an auto-print trigger without touching the shared report template
-    # (which is also fed straight into WeasyPrint for the PDF file).
-    html = html.replace("<body>", '<body onload="window.print()">', 1)
-    return HttpResponse(html)
+    try:
+        content = build_ua_pdf(ua)
+    except PdfGenerationError as exc:
+        messages.error(request, str(exc))
+        return redirect("ua:detail", pk=ua.pk)
+    response = HttpResponse(content, content_type="application/pdf")
+    response["Content-Disposition"] = f'inline; filename="UA_{ua.pk}.pdf"'
+    return response
 
 
 def ua_download_pdf(request, pk):
