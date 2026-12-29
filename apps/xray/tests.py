@@ -161,3 +161,12 @@ class GroupEditAndPrintTests(TestCase):
                          content_type="application/json")
         saved = XRayResult.objects.get(sname="NO, DETAILS")
         self.assertEqual((saved.sex, saved.age), ("", 0))
+
+
+class ResultFileNameTests(TestCase):
+    def test_generated_pdf_is_named_by_date_and_surname(self):
+        result = XRayResult.objects.create(sname="CRUZ, JUAN", age=30, sex="M",
+                                           date_of_exam=date(2026, 3, 9), examination="CHEST PA", report="ok")
+        response = self.client.post(reverse("xray:bulk"), {"action": "generate", "ids": [result.pk]})
+        self.assertIn("2026-03-09", response["Content-Disposition"])
+        self.assertIn("CRUZ", response["Content-Disposition"].upper())

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Add Admin Account</h1>
+{% include "partials/settings_tabs.html" %}
+<h1>Add User</h1>
 
 <form method="post" class="form-card">
   {% csrf_token %}
@@ -14,7 +15,7 @@
   </div>
   {% endfor %}
   <div class="form-actions">
-    <button type="submit" class="btn-primary">Create Admin Account</button>
+    <button type="submit" class="btn-primary">Create account</button>
     <a href="{% url 'accounts:user_list' %}" class="btn-clear">Cancel</a>
   </div>
 </form>

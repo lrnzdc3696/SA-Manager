@@ -32,7 +32,7 @@
         <td>{{ ua.name }} <span class="badge badge-warning">Unlinked</span></td>
       {% endif %}
       <td>{{ ua.date_received|date:"M d, Y" }}</td>
-      <td>{{ ua.requesting_physician.name|default:"—" }}</td>
+      <td>{{ ua.physician_name|default:"—" }}</td>
       <td class="row-actions">
         <a href="{% url 'ua:detail' ua.pk %}" title="View" class="icon-btn">{% include "partials/icon_eye.html" %}</a>
         <a href="{% url 'ua:update' ua.pk %}" title="Edit / Link Patient" class="icon-btn">{% include "partials/icon_edit.html" %}</a>

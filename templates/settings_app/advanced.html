@@ -34,7 +34,13 @@
   <h2>PDF Reports</h2>
   <div class="form-row">
     <label for="{{ form.pdf_root_folder.id_for_label }}">PDF Folder</label>
-    {{ form.pdf_root_folder }}
+    <div class="folder-field">
+      <button type="button" class="icon-btn folder-pick" id="folder-pick" title="Choose a folder" aria-label="Choose a folder">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg>
+      </button>
+      {{ form.pdf_root_folder }}
+    </div>
+    <p class="muted">Folders are on the computer running SA Manager. Left blank: {{ default_folder }}</p>
     {% if form.pdf_root_folder.errors %}<div class="field-error">{{ form.pdf_root_folder.errors|striptags }}</div>{% endif %}
   </div>
 
@@ -42,4 +48,60 @@
     <button type="submit" class="btn-primary">Save Configuration</button>
   </div>
 </form>
+
+<dialog id="folder-dialog" class="folder-dialog">
+  <h2>Choose a folder</h2>
+  <div class="chips" id="folder-shortcuts"></div>
+  <p class="folder-current" id="folder-current"></p>
+  <ul class="folder-list" id="folder-list"></ul>
+  <div class="field-error" id="folder-error"></div>
+  <div class="form-actions">
+    <button type="button" class="btn-primary" id="folder-use">Use this folder</button>
+    <button type="button" class="btn-secondary" id="folder-new">New folder</button>
+    <button type="button" class="btn-clear" id="folder-close">Cancel</button>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  const dialog = document.getElementById("folder-dialog");
+  const input = document.getElementById("{{ form.pdf_root_folder.id_for_label }}");
+  const url = "{% url 'settings_app:folders' %}";
+  let current = null;
+
+  function button(label, action, cls) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = cls; b.textContent = label; b.onclick = action;
+    return b;
+  }
+  function show(data) {
+    document.getElementById("folder-error").textContent = data.error || "";
+    if (data.error) return;
+    current = data;
+    document.getElementById("folder-current").textContent = data.path + (data.writable ? "" : "  (can't save here)");
+    document.getElementById("folder-use").disabled = !data.writable;
+    document.getElementById("folder-shortcuts").replaceChildren(
+      ...data.shortcuts.map(s => button(s.name, () => open(s.path), "chip")));
+    const items = data.folders.map(f => button("\u{1F4C1} " + f.name, () => open(f.path), "folder-item"));
+    if (data.parent) items.unshift(button("\u2B06 Up one level", () => open(data.parent), "folder-item"));
+    document.getElementById("folder-list").replaceChildren(...items.map(i => {
+      const li = document.createElement("li"); li.appendChild(i); return li;
+    }));
+  }
+  async function open(path) { show(await (await fetch(`${url}?path=${encodeURIComponent(path)}`)).json()); }
+
+  document.getElementById("folder-pick").onclick = () => { dialog.showModal(); open(input.value); };
+  document.getElementById("folder-close").onclick = () => dialog.close();
+  document.getElementById("folder-use").onclick = () => {
+    input.value = current.path; dialog.close();
+    showToast("Folder chosen. Press Save Configuration.");
+  };
+  document.getElementById("folder-new").onclick = async () => {
+    const name = prompt("Name of the new folder:");
+    if (!name) return;
+    show(await (await fetch(url, { method: "POST", headers: { "X-CSRFToken": getCsrfToken() },
+      body: new URLSearchParams({ parent: current.path, name }) })).json());
+  };
+})();
+</script>
 {% endblock %}

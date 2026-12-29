@@ -24,7 +24,7 @@
   <div><span class="muted">Name</span><div>{{ ua.name }}</div></div>
   <div><span class="muted">Age</span><div>{{ ua.age }}</div></div>
   <div><span class="muted">Sex</span><div>{{ ua.get_sex_display }}</div></div>
-  <div><span class="muted">Requesting Physician</span><div>{{ ua.requesting_physician.name|default:"—" }}</div></div>
+  <div><span class="muted">Requesting Physician</span><div>{{ ua.physician_name|default:"—" }}</div></div>
   <div><span class="muted">Date Received</span><div>{{ ua.date_received|date:"M d, Y" }}</div></div>
 </div>
 

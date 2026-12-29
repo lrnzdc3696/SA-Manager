@@ -29,6 +29,8 @@ INSTALLED_APPS = [
     "apps.xray",
     "apps.settings_app",
     "apps.backups",
+    "apps.api",
+    "apps.chat",
 ]
 
 MIDDLEWARE = [
@@ -59,6 +61,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.accounts.context_processors.mode_context",
+                "apps.backups.context_processors.backup_reminder",
             ],
         },
     },

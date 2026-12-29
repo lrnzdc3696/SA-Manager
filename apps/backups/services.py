@@ -14,6 +14,7 @@ from .models import BackupRecord
 BACKUP_APPS = [
     "accounts.doctor",
     "patients.patient",
+    "patients.recordpull",
     "ua.uaresult",
     "xray.xraybatch",
     "xray.xrayresult",

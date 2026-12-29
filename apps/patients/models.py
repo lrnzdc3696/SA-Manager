@@ -1,6 +1,7 @@
 from datetime import date
 from django.core.validators import RegexValidator
 from django.db import models
+from django.utils import timezone
 from apps.core.models import TimestampMixin, SoftDeleteMixin
 
 digits_only_validator = RegexValidator(
@@ -58,3 +59,16 @@ class Patient(TimestampMixin, SoftDeleteMixin, models.Model):
         today = date.today()
         b = self.birthday
         return today.year - b.year - ((today.month, today.day) < (b.month, b.day))
+
+
+class RecordPull(models.Model):
+    """One time a record was pulled out: its Copy button, or an API request."""
+    SOURCES = [("copy", "Copy button"), ("api", "API request")]
+
+    patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name="pulls")
+    at = models.DateTimeField(default=timezone.now, db_index=True)
+    source = models.CharField(max_length=10, choices=SOURCES)
+    by = models.CharField(max_length=150, blank=True)
+
+    class Meta:
+        ordering = ["-at", "-pk"]

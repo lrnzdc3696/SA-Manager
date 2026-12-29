@@ -14,6 +14,7 @@ class BackupRecord(TimestampMixin, models.Model):
     size_bytes = models.BigIntegerField(default=0)
     created_by = models.CharField(max_length=150, blank=True, help_text="Admin username, or 'staff'")
     notes = models.CharField(max_length=255, blank=True)
+    downloaded_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]

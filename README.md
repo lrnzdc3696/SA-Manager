@@ -17,6 +17,8 @@
 * 🔐 Role-based permissions (Staff & Admin)
 * ⚙️ Configurable system settings and X-ray parsing
 
+Also included: staff chat with file and image sharing on the local network, API keys for other apps, skipped record codes, and pull-out history per patient. See `docs/SETUP.md`.
+
 ## Technology Stack
 
 * **Backend:** Django, Django REST Framework

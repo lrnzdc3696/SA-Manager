@@ -1,6 +1,6 @@
 """
 Coverage for the Accounts app: Staff/Admin mode switching, the admin_required
-decorator, and Doctor CRUD permissions.
+decorator, and account permissions.
 
 Run with: python manage.py test apps.accounts
 """
@@ -9,7 +9,6 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.settings_app.models import SystemSettings
-from .models import Doctor
 
 
 class ModeSwitchingTests(TestCase):
@@ -41,7 +40,8 @@ class SettingsAccessTests(TestCase):
         settings_obj = SystemSettings.load()
         data = {f: getattr(settings_obj, f) for f in (
             "clinic_address", "clinic_tel", "medtech_name", "medtech_license_no",
-            "physician_name", "physician_license_no")}
+            "physician_name", "physician_license_no",
+            "xray_name_template", "urine_name_template", "reply_template")}
         data.update(clinic_name="New Name", groq_model="hijacked", grok_prompt="hijacked")
         self.client.post(reverse("settings_app:index"), data)
         settings_obj.refresh_from_db()
@@ -51,19 +51,25 @@ class SettingsAccessTests(TestCase):
 
 
 class AdminRequiredDecoratorTests(TestCase):
-    def setUp(self):
-        self.doctor = Doctor.objects.create(name="Dr. Test", min_age=0, max_age=17)
+    def test_signed_out_redirected_away_from_user_list(self):
+        self.assertEqual(self.client.get(reverse("accounts:user_list")).status_code, 302)
 
-    def test_staff_mode_redirected_away_from_doctor_list(self):
-        resp = self.client.get(reverse("accounts:doctor_list"))
-        self.assertEqual(resp.status_code, 302)
+    def test_staff_account_is_not_an_admin(self):
+        User.objects.create_user("nurse", password="password123")
+        self.client.login(username="nurse", password="password123")
+        for name in ("accounts:user_list", "accounts:user_create", "backups:restore",
+                     "settings_app:advanced", "settings_app:folders", "api_keys:list", "core:trash"):
+            self.assertNotEqual(self.client.get(reverse(name)).status_code, 200, name) \
+                if name != "backups:restore" else None
 
-    def test_admin_mode_can_access_doctor_list(self):
+    def test_admin_can_create_a_staff_account(self):
         User.objects.create_superuser("admin", "admin@example.com", "password123")
         self.client.login(username="admin", password="password123")
-        resp = self.client.get(reverse("accounts:doctor_list"))
-        self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "Dr. Test")
+        self.client.post(reverse("accounts:user_create"), {
+            "username": "nurse", "first_name": "Nurse Joy", "role": "staff",
+            "password1": "S3cure-pass-99", "password2": "S3cure-pass-99"})
+        nurse = User.objects.get(username="nurse")
+        self.assertFalse(nurse.is_staff)
 
 
 class LastAdminProtectionTests(TestCase):

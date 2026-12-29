@@ -10,7 +10,7 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.http import content_disposition_header, url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
@@ -18,6 +18,8 @@ from apps.patients.models import Patient
 from apps.accounts.decorators import admin_required
 from apps.core.models import log_action
 from .models import XRayResult, XRayBatch
+from apps.core.naming import build_name
+from apps.settings_app.models import SystemSettings
 from .groq_client import parse_xray_text, GroqParseError
 from .pdf import generate_overlay_buffer, PdfGenerationError
 from .forms import XRayResultForm, XRayGroupFormSet
@@ -255,6 +257,14 @@ def xray_save(request):
     return JsonResponse({"success": True, "ids": [r.pk for r in created], "batch_id": batch.pk})
 
 
+def _xray_file_name(results):
+    rows = list(results)
+    name = build_name(SystemSettings.load().xray_name_template,
+                      [r.date_of_exam for r in rows], [r.sname for r in rows],
+                      [r.patient.code for r in rows if r.patient], fallback="X-ray result")
+    return f"{name}.pdf"
+
+
 @require_POST
 def xray_bulk_action(request):
     """One endpoint for row, group, date and multi-select actions."""
@@ -274,9 +284,7 @@ def xray_bulk_action(request):
         # Never move a "Submitted" result backwards.
         selected.filter(status="created").update(status="printed", updated_at=timezone.now())
         response = HttpResponse(buffer.getvalue(), content_type="application/pdf")
-        response["Content-Disposition"] = (
-            'attachment; filename="overlay_template.pdf"'
-        )
+        response["Content-Disposition"] = content_disposition_header(True, _xray_file_name(results))
         return response
 
     if action == "status" and request.POST.get("status") in STATUS_LABELS:

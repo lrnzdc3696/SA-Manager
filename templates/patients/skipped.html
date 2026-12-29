@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>Skipped Codes</h1>
+  <a href="{% url 'patients:list' %}" class="btn-clear">Back to Patients</a>
+</div>
+<p class="muted">{{ total }} unused code{{ total|pluralize }} from 1 to {{ latest|default:0 }}. Active patient records: {{ active_count }}.</p>
+<table class="data-table">
+  <thead><tr><th>Unused codes</th><th>How many</th><th>Note</th><th>Actions</th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td><b>{{ row.first }}{% if row.last != row.first %} to {{ row.last }}{% endif %}</b></td>
+      <td>{{ row.count }}</td>
+      <td class="muted">{% if row.trashed %}In Trash: {{ row.trashed|join:", " }}{% endif %}</td>
+      <td class="row-actions"><a class="btn-secondary" href="{% url 'patients:create' %}?code={{ row.first }}">Use {{ row.first }}</a></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4" class="muted">No codes are skipped.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="pagination">
+  {% if page_obj.has_previous %}<a class="pg-nav" href="?page={{ page_obj.previous_page_number }}">&laquo; Prev</a>{% endif %}
+  <span class="pg-current">{{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}<a class="pg-nav" href="?page={{ page_obj.next_page_number }}">Next &raquo;</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

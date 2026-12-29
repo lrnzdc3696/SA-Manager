@@ -27,6 +27,7 @@
           {% else %}{% include "partials/icon_sort_none.html" %}{% endif %}
         </a>
       </th>
+      <th>Last pulled out</th>
       <th>Actions</th>
     </tr>
   </thead>
@@ -36,6 +37,7 @@
       <td>{{ patient.code|highlight:query }}</td>
       <td>{{ patient.name|highlight:query }}</td>
       <td>{{ patient.birthday|date:"M d, Y"|default:"—" }}</td>
+      <td class="last-pulled">{{ patient.last_pulled|date:"M d, Y g:i A"|default:"Never" }}</td>
       <td class="row-actions">
         <a href="{% url 'patients:detail' patient.pk %}" title="View" class="icon-btn">{% include "partials/icon_eye.html" %}</a>
         <button type="button" class="icon-btn copy-only" title="Copy (code, name, birthday)"
@@ -45,7 +47,7 @@
       </td>
     </tr>
     {% empty %}
-    <tr><td colspan="4" class="muted">No patients found.</td></tr>
+    <tr><td colspan="5" class="muted">No patients found.</td></tr>
     {% endfor %}
   </tbody>
 </table>

@@ -47,26 +47,32 @@
   </div>
 
   <h2>Requesting Physicians</h2>
-  <p class="muted">
-    These two act as the day-to-day override for whoever's currently on duty —
-    they win over the age-range table below when set.
-    {% if is_admin_mode %}
-    <a href="{% url 'accounts:doctor_list' %}">Manage Doctors &rarr;</a>
-    &middot;
-    <a href="{% url 'accounts:user_list' %}">Manage Admin Users &rarr;</a>
-    {% endif %}
-  </p>
-  <div class="form-grid-2">
-    <div class="form-row">
-      <label for="{{ form.current_pedia_doctor.id_for_label }}">Current Doctor for Pedia (age 17 &amp; below)</label>
-      {{ form.current_pedia_doctor }}
-      {% if form.current_pedia_doctor.errors %}<div class="field-error">{{ form.current_pedia_doctor.errors|striptags }}</div>{% endif %}
-    </div>
-    <div class="form-row">
-      <label for="{{ form.current_adult_doctor.id_for_label }}">Current Doctor for Adult (age 18 &amp; up)</label>
-      {{ form.current_adult_doctor }}
-      {% if form.current_adult_doctor.errors %}<div class="field-error">{{ form.current_adult_doctor.errors|striptags }}</div>{% endif %}
-    </div>
+  <p class="muted">Typed names that fill in on a new urine result, by the patient's age.</p>
+  <div class="form-row">
+    <label for="{{ form.pedia_doctor_name.id_for_label }}">{{ form.pedia_doctor_name.label }}</label>{{ form.pedia_doctor_name }}
+    {% if form.pedia_doctor_name.errors %}<div class="field-error">{{ form.pedia_doctor_name.errors|striptags }}</div>{% endif %}
+  </div>
+  <div class="form-row">
+    <label for="{{ form.adult_doctor_name.id_for_label }}">{{ form.adult_doctor_name.label }}</label>{{ form.adult_doctor_name }}
+    {% if form.adult_doctor_name.errors %}<div class="field-error">{{ form.adult_doctor_name.errors|striptags }}</div>{% endif %}
+  </div>
+
+  <h2>Report File Names</h2>
+  <p class="muted">Placeholders: {% templatetag openbrace %}date{% templatetag closebrace %} {% templatetag openbrace %}surnames{% templatetag closebrace %} {% templatetag openbrace %}codes{% templatetag closebrace %} {% templatetag openbrace %}count{% templatetag closebrace %}. Example: <b>2026-12-29 Cruz Santos.pdf</b></p>
+  <div class="form-row">
+    <label for="{{ form.xray_name_template.id_for_label }}">{{ form.xray_name_template.label }}</label>{{ form.xray_name_template }}
+    {% if form.xray_name_template.errors %}<div class="field-error">{{ form.xray_name_template.errors|striptags }}</div>{% endif %}
+  </div>
+  <div class="form-row">
+    <label for="{{ form.urine_name_template.id_for_label }}">{{ form.urine_name_template.label }}</label>{{ form.urine_name_template }}
+    {% if form.urine_name_template.errors %}<div class="field-error">{{ form.urine_name_template.errors|striptags }}</div>{% endif %}
+  </div>
+
+  <h2>Patient Reply Format</h2>
+  <p class="muted">Sent back by the chat lookup and the API. Placeholders: {% templatetag openbrace %}code{% templatetag closebrace %} {% templatetag openbrace %}name{% templatetag closebrace %} {% templatetag openbrace %}birthday{% templatetag closebrace %}.</p>
+  <div class="form-row">
+    <label for="{{ form.reply_template.id_for_label }}">{{ form.reply_template.label }}</label>{{ form.reply_template }}
+    {% if form.reply_template.errors %}<div class="field-error">{{ form.reply_template.errors|striptags }}</div>{% endif %}
   </div>
 
   <div class="form-actions">

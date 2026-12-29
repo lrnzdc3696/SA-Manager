@@ -6,6 +6,8 @@ import os
 from datetime import datetime
 
 from apps.settings_app.models import SystemSettings
+from apps.core.folders import resolve_pdf_folder
+from apps.core.naming import build_name
 
 # Model field -> label, for findings that are not on the standard sheet.
 EXTRA_FINDINGS = {
@@ -34,7 +36,7 @@ def _report_data(ua):
         "name": ua.name.upper(),
         "age": f"{ua.age} Y/O",
         "sex": ua.get_sex_display().upper(),
-        "physician": ua.requesting_physician.name.upper() if ua.requesting_physician else "",
+        "physician": ua.physician_name.upper(),
         "date_received": f"{d.month}/{d.day}/{d.year}" if d else "",
         "amorphous_urates": ua.amorphous_urates_crystals,
         "extra": extra,
@@ -60,21 +62,31 @@ def build_ua_pdf(ua_result):
         raise PdfGenerationError(str(exc)) from exc
 
 
+def ua_file_name(ua, settings_obj=None):
+    settings_obj = settings_obj or SystemSettings.load()
+    return build_name(settings_obj.urine_name_template, [ua.date_received], [ua.name],
+                      [ua.patient.code] if ua.patient else [], fallback=f"UA {ua.pk}")
+
+
 def generate_ua_pdf(ua_result):
     content = build_ua_pdf(ua_result)
 
     settings_obj = SystemSettings.load()
     year = ua_result.date_received.year if ua_result.date_received else datetime.now().year
-    folder = os.path.join(settings_obj.pdf_root_folder, "UA", str(year))
+    folder = os.path.join(resolve_pdf_folder(settings_obj.pdf_root_folder), "UA", str(year))
 
     try:
         os.makedirs(folder, exist_ok=True)
     except OSError as exc:
         raise PdfGenerationError(f"Couldn't create folder {folder!r}: {exc}") from exc
 
-    code = ua_result.patient.code if ua_result.patient else "UNLINKED"
-    filename = f"UA_{code}_{ua_result.pk}.pdf"
+    base = ua_file_name(ua_result, settings_obj)
+    filename, number = f"{base}.pdf", 2
     filepath = os.path.join(folder, filename)
+    # Never overwrite another result's file that happens to share the name.
+    while os.path.exists(filepath) and filepath != ua_result.pdf_path:
+        filename, number = f"{base} {number}.pdf", number + 1
+        filepath = os.path.join(folder, filename)
 
     try:
         with open(filepath, "wb") as f:

@@ -1,6 +1,14 @@
 from django import forms
 from .models import SystemSettings
 from .crypto import encrypt_value
+from apps.core.naming import unknown_placeholders
+
+
+def _check_name_template(value):
+    unknown = unknown_placeholders(value)
+    if unknown:
+        raise forms.ValidationError(f"Unknown placeholder: {', '.join(unknown)}")
+    return value
 
 
 class GeneralSettingsForm(forms.ModelForm):
@@ -12,17 +20,17 @@ class GeneralSettingsForm(forms.ModelForm):
             "clinic_name", "clinic_address", "clinic_tel",
             "medtech_name", "medtech_license_no",
             "physician_name", "physician_license_no",
-            "current_pedia_doctor", "current_adult_doctor",
+            "pedia_doctor_name", "adult_doctor_name",
+            "xray_name_template", "urine_name_template", "reply_template",
         ]
-        widgets = {"clinic_address": forms.Textarea(attrs={"rows": 2})}
+        widgets = {"clinic_address": forms.Textarea(attrs={"rows": 2}),
+                   "reply_template": forms.Textarea(attrs={"rows": 4})}
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        from apps.accounts.models import Doctor
-        active_doctors = Doctor.objects.filter(is_active=True)
-        for name in ("current_pedia_doctor", "current_adult_doctor"):
-            self.fields[name].queryset = active_doctors
-            self.fields[name].required = False
+    def clean_xray_name_template(self):
+        return _check_name_template(self.cleaned_data["xray_name_template"])
+
+    def clean_urine_name_template(self):
+        return _check_name_template(self.cleaned_data["urine_name_template"])
 
 
 class AdvancedSettingsForm(forms.ModelForm):

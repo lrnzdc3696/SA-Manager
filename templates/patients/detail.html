@@ -31,6 +31,24 @@
 </div>
 
 <div class="page-header" style="margin-top:32px;">
+  <h2 style="margin:0;">Pull-out History</h2>
+  <span class="muted">{% if last_pull %}Last pulled out {{ last_pull.at|date:"M d, Y g:i A" }} &middot; {{ pull_total }} time{{ pull_total|pluralize }}{% endif %}</span>
+</div>
+{% if pulls %}
+<table class="data-table">
+  <thead><tr><th>Date and time</th><th>How</th><th>By</th></tr></thead>
+  <tbody>
+    {% for pull in pulls %}
+    <tr><td>{{ pull.at|date:"M d, Y g:i A" }}</td><td>{{ pull.get_source_display }}</td><td>{{ pull.by|default:"Not signed in" }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if pulls_hidden %}<p><a href="?pulls=all">Show {{ pulls_hidden }} older</a></p>{% endif %}
+{% else %}
+<p class="muted">Not pulled out yet. It is recorded when someone clicks Copy or another app requests this record.</p>
+{% endif %}
+
+<div class="page-header" style="margin-top:32px;">
   <h2 style="margin:0;">UA Results</h2>
   <a href="{% url 'ua:create' %}?patient={{ patient.pk }}" class="btn-secondary">+ New UA Result</a>
 </div>
@@ -41,7 +59,7 @@
     {% for ua in patient.ua_results.all %}
     <tr>
       <td>{{ ua.date_received|date:"M d, Y" }}</td>
-      <td>{{ ua.requesting_physician.name|default:"—" }}</td>
+      <td>{{ ua.physician_name|default:"—" }}</td>
       <td class="row-actions">
         <a href="{% url 'ua:detail' ua.pk %}" title="View" class="icon-btn">{% include "partials/icon_eye.html" %}</a>
         <a href="{% url 'ua:print' ua.pk %}" title="Print" class="icon-btn" target="_blank">{% include "partials/icon_print.html" %}</a>
@@ -92,8 +110,9 @@ async function postJSON(url) {
 document.querySelector(".copy-only")?.addEventListener("click", async function () {
   const data = await postJSON(this.dataset.url);
   if (data.ok) {
-    await navigator.clipboard.writeText(data.clipboard_text);
+    await copyText(data.clipboard_text);
     showToast("Copied to clipboard.");
+    setTimeout(() => location.reload(), 900); // show it in the pull-out history
   }
 });
 </script>

@@ -50,6 +50,9 @@ Return ONLY a JSON array (even for a single patient). Each element must have the
 Do not include any explanation. Return ONLY the JSON array."""
 
 
+DEFAULT_REPLY_TEMPLATE = "{code}      {name}      {birthday}\n{code}\n{name}\n{birthday}"
+
+
 class SystemSettings(TimestampMixin, models.Model):
     """
     Singleton settings row (enforced via pk=1 in save()).
@@ -65,7 +68,7 @@ class SystemSettings(TimestampMixin, models.Model):
     grok_api_key_encrypted = models.TextField(blank=True)
     groq_model = models.CharField(max_length=100, default="openai/gpt-oss-120b")
     grok_prompt = models.TextField(default=DEFAULT_PARSING_PROMPT)
-    pdf_root_folder = models.CharField(max_length=500, default=r"C:\SA-System\Reports")
+    pdf_root_folder = models.CharField(max_length=500, blank=True)
     theme = models.CharField(max_length=20, default="light")
 
     # Letterhead / signature block used on generated UA and X-ray PDF reports.
@@ -82,19 +85,21 @@ class SystemSettings(TimestampMixin, models.Model):
     physician_name = models.CharField(max_length=150, default="Salome A. Alvarez, MD")
     physician_license_no = models.CharField(max_length=50, default="78508")
 
-    # Quick override for the day-to-day "who's on duty" case: if set, these
-    # take priority over the Doctor age-range table for UA auto-assignment.
-    # Pedia = age 17 and below, Adult = age 18 and up (matches the original
-    # age-threshold rule). Leave either blank to fall back to the age-range
-    # table (see apps.accounts.models.Doctor.for_age).
+    # Typed names that fill in "Requesting physician" on a new urine result:
+    # pedia for age 17 and below, adult for 18 and up.
+    pedia_doctor_name = models.CharField("Doctor for pedia (age 17 and below)", max_length=150, blank=True)
+    adult_doctor_name = models.CharField("Doctor for adults (age 18 and up)", max_length=150, blank=True)
+    # Old links to the retired doctor list, kept so older backups still restore.
     current_pedia_doctor = models.ForeignKey(
-        "accounts.Doctor", null=True, blank=True, on_delete=models.SET_NULL,
-        related_name="+", verbose_name="Current Doctor for Pedia (age 17 and below)",
-    )
+        "accounts.Doctor", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     current_adult_doctor = models.ForeignKey(
-        "accounts.Doctor", null=True, blank=True, on_delete=models.SET_NULL,
-        related_name="+", verbose_name="Current Doctor for Adult (age 18 and up)",
-    )
+        "accounts.Doctor", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    # Download names for reports. See apps.core.naming for the placeholders.
+    xray_name_template = models.CharField("X-ray file name", max_length=100, default="{date} {surnames}")
+    urine_name_template = models.CharField("Urine file name", max_length=100, default="{date} {surnames}")
+    # What the chat lookup and the API send back for a patient.
+    reply_template = models.TextField("Patient reply format", default=DEFAULT_REPLY_TEMPLATE)
 
     def save(self, *args, **kwargs):
         self.pk = 1
@@ -109,17 +114,7 @@ class SystemSettings(TimestampMixin, models.Model):
         return obj
 
     def doctor_for_age(self, age):
-        """
-        Resolves which Doctor should auto-fill on a new UA result for a given
-        age. The explicit "current doctor" settings win when set (the
-        day-to-day override for whoever's on duty); otherwise falls back to
-        the flexible Doctor age-range table.
-        """
-        from apps.accounts.models import Doctor
-
-        if age is not None:
-            if age <= 17 and self.current_pedia_doctor and self.current_pedia_doctor.is_active:
-                return self.current_pedia_doctor
-            if age >= 18 and self.current_adult_doctor and self.current_adult_doctor.is_active:
-                return self.current_adult_doctor
-        return Doctor.for_age(age) if age is not None else None
+        """Name that auto-fills "Requesting physician" for this age, or ""."""
+        if age is None:
+            return ""
+        return self.pedia_doctor_name if age <= 17 else self.adult_doctor_name

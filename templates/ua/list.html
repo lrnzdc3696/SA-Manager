@@ -20,9 +20,7 @@
     <span class="unified-divider"></span>
     <select id="ua-physician-filter" title="Filter by requesting physician">
       <option value="">All physicians</option>
-      {% for doc in doctors %}
-        <option value="{{ doc.pk }}" {% if physician_id == doc.pk|stringformat:"s" %}selected{% endif %}>{{ doc.name }}</option>
-      {% endfor %}
+      {% for name in doctors %}<option value="{{ name }}" {% if name == physician %}selected{% endif %}>{{ name }}</option>{% endfor %}
     </select>
     <span class="unified-divider"></span>
     <select id="ua-linked-filter" title="Filter by patient link status">

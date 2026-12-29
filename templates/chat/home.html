@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="chat">
+  <nav class="chat-list" aria-label="Conversations">
+    {% for key, label in conversations %}
+    <button type="button" class="chat-item" data-key="{{ key }}">
+      <span>{{ label }}</span><span class="nav-badge" hidden></span>
+    </button>
+    {% endfor %}
+  </nav>
+  <section class="chat-main">
+    <h1 class="chat-title" id="chat-title"></h1>
+    <p class="muted chat-hint" id="chat-hint"></p>
+    <div class="chat-log" id="chat-log" aria-live="polite"></div>
+    <div class="chat-attached" id="chat-attached" hidden></div>
+    <form id="chat-form" class="chat-form">
+      <label class="icon-btn" title="Attach a file or image (up to {{ max_file_mb }} MB)">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11l-9 9a5 5 0 01-7-7l9-9a3.5 3.5 0 015 5l-9 9a2 2 0 01-3-3l8-8"/></svg>
+        <input type="file" id="chat-file" hidden>
+      </label>
+      <textarea id="chat-text" rows="1" maxlength="4000" placeholder="Write a message. Type /find before a code or name to look up a patient."></textarea>
+      <button type="submit" class="btn-primary">Send</button>
+    </form>
+  </section>
+</div>
+<script>
+(function () {
+  const log = document.getElementById("chat-log"), text = document.getElementById("chat-text");
+  const fileInput = document.getElementById("chat-file"), attached = document.getElementById("chat-attached");
+  const items = [...document.querySelectorAll(".chat-item")];
+  let key = "team", last = 0, busy = false, pasted = null;
+
+  function el(tag, cls, content) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (content !== undefined) node.textContent = content;
+    return node;
+  }
+  async function copyValue(value, url) {
+    await copyText(value);
+    // Copying a patient reply counts as pulling the record out.
+    if (url) await fetch(url, { method: "POST", headers: { "X-CSRFToken": getCsrfToken() } });
+    showToast("Copied.");
+  }
+  function bubble(m) {
+    const box = el("div", "msg" + (m.mine ? " mine" : "") + (m.bot ? " bot" : ""));
+    box.appendChild(el("div", "msg-meta", `${m.sender} \u00b7 ${m.at}`));
+    if (m.file) {
+      const link = el("a", "msg-file");
+      link.href = m.file.url; link.target = "_blank";
+      if (m.file.image) {
+        const img = el("img"); img.src = m.file.url; img.alt = m.file.name;
+        img.onload = () => (log.scrollTop = log.scrollHeight);
+        link.appendChild(img);
+      } else {
+        link.textContent = `\u{1F4CE} ${m.file.name} (${Math.max(1, Math.round(m.file.size / 1024))} KB)`;
+      }
+      box.appendChild(link);
+    }
+    if (m.bot && m.copy_url) {
+      // Each line can be copied on its own, or the whole reply at once.
+      m.body.split("\n").filter(Boolean).forEach(line => {
+        const row = el("button", "copy-line", line);
+        row.type = "button"; row.title = "Copy this line";
+        row.onclick = () => copyValue(line, m.copy_url);
+        box.appendChild(row);
+      });
+      const all = el("button", "link-btn", "Copy all");
+      all.type = "button"; all.onclick = () => copyValue(m.body, m.copy_url);
+      box.appendChild(all);
+    } else if (m.body) {
+      box.appendChild(el("div", "msg-body", m.body));
+    }
+    return box;
+  }
+  async function load() {
+    if (busy) return;
+    busy = true;
+    const asked = key;
+    try {
+      const res = await fetch(`{% url 'chat:messages' %}?c=${asked}&after=${last}`);
+      if (res.status === 401) return location.reload();
+      const data = await res.json();
+      if (asked !== key) return;
+      const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+      const first = last === 0;
+      data.messages.forEach(m => { if (m.id > last) { log.appendChild(bubble(m)); last = m.id; } });
+      if (data.messages.length && (atBottom || first)) log.scrollTop = log.scrollHeight;
+    } catch (e) {
+    } finally {
+      busy = false;
+      if (asked !== key) load();
+    }
+  }
+  function choose(next) {
+    key = next; last = 0; log.replaceChildren();
+    items.forEach(b => b.classList.toggle("active", b.dataset.key === key));
+    const item = items.find(b => b.dataset.key === key);
+    item.querySelector(".nav-badge").hidden = true;
+    document.getElementById("chat-title").textContent = item.firstElementChild.textContent;
+    document.getElementById("chat-hint").textContent = key === "lookup"
+      ? "Only you see this. Send a code or a name to get the patient's details."
+      : key === "team" ? "Everyone with an account can read this." : "Only the two of you can read this.";
+    try { sessionStorage.setItem("sa_chat", key); } catch (e) {}
+    load();
+  }
+  function attach(file) {
+    pasted = file;
+    attached.hidden = !file;
+    attached.replaceChildren();
+    if (!file) { fileInput.value = ""; return; }
+    attached.appendChild(el("span", "", `Attached: ${file.name}`));
+    const remove = el("button", "link-btn danger", "Remove");
+    remove.type = "button"; remove.onclick = () => attach(null);
+    attached.appendChild(remove);
+  }
+  items.forEach(b => (b.onclick = () => choose(b.dataset.key)));
+  fileInput.onchange = () => attach(fileInput.files[0] || null);
+  text.addEventListener("paste", e => { const f = e.clipboardData.files[0]; if (f) { e.preventDefault(); attach(f); } });
+  text.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); document.getElementById("chat-form").requestSubmit(); }
+  });
+  let sending = false;
+  document.getElementById("chat-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    if (sending || (!text.value.trim() && !pasted)) return;
+    if (pasted && pasted.size > {{ max_file_mb }} * 1024 * 1024) return showToast("Files can be up to {{ max_file_mb }} MB.", "error");
+    sending = true;
+    const sentText = text.value, sentFile = pasted;
+    const body = new FormData();
+    body.append("c", key); body.append("body", sentText);
+    if (sentFile) body.append("file", sentFile);
+    try {
+      const res = await fetch("{% url 'chat:send' %}", { method: "POST", headers: { "X-CSRFToken": getCsrfToken() }, body });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      // Keep anything typed or attached while this one was on its way.
+      if (text.value === sentText) text.value = "";
+      if (pasted === sentFile) attach(null);
+      await load(); log.scrollTop = log.scrollHeight;
+    } catch (err) {
+      showToast(err.message || "Not sent. Check the connection to the server.", "error");
+    } finally { sending = false; }
+  });
+  document.addEventListener("chatunread", e => items.forEach(b => {
+    const n = e.detail.counts[b.dataset.key], badge = b.querySelector(".nav-badge");
+    badge.textContent = n || ""; badge.hidden = !n || b.dataset.key === key;
+  }));
+  let start = "team";
+  try { start = sessionStorage.getItem("sa_chat") || start; } catch (e) {}
+  choose(items.some(b => b.dataset.key === start) ? start : "team");
+  setInterval(() => { if (!document.hidden) load(); }, 3000);
+})();
+</script>
+{% endblock %}

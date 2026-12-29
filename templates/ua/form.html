@@ -31,8 +31,9 @@
 
   <div class="form-grid-2">
     <div class="form-row">
-      <label for="{{ form.requesting_physician.id_for_label }}">Requesting Physician</label>
-      {{ form.requesting_physician }}
+      <label for="{{ form.physician_name.id_for_label }}">Requesting Physician</label>
+      {{ form.physician_name }}
+      <datalist id="physician-names">{% for n in form.known_physicians %}<option value="{{ n }}">{% endfor %}</datalist>
     </div>
     <div class="form-row">
       <label for="{{ form.date_received.id_for_label }}">Date Received *</label>
@@ -135,7 +136,7 @@ const suggestionsBox = document.getElementById("patient-suggestions");
 const nameField = document.getElementById("{{ form.name.id_for_label }}");
 const ageField = document.getElementById("{{ form.age.id_for_label }}");
 const sexField = document.getElementById("{{ form.sex.id_for_label }}");
-const doctorField = document.getElementById("{{ form.requesting_physician.id_for_label }}");
+const doctorField = document.getElementById("{{ form.physician_name.id_for_label }}");
 
 let acDebounce;
 patientSearch.addEventListener("input", () => {
@@ -156,7 +157,7 @@ patientSearch.addEventListener("input", () => {
         nameField.value = p.name;
         if (p.age !== null) ageField.value = p.age;
         if (p.sex) sexField.value = p.sex;
-        if (p.doctor_id) doctorField.value = p.doctor_id;
+        if (p.doctor_name) doctorField.value = p.doctor_name;
         suggestionsBox.innerHTML = "";
       });
       suggestionsBox.appendChild(item);

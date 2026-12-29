@@ -4,6 +4,7 @@ from django.utils import timezone
 from apps.patients.models import Patient
 from apps.accounts.decorators import admin_required
 from .models import AuditLog
+from apps.patients.skipped import skipped_ranges, skipped_total
 
 
 def dashboard(request):
@@ -15,7 +16,6 @@ def dashboard(request):
     from django.db.models.functions import TruncMonth
     from apps.ua.models import UAResult
     from apps.xray.models import XRayResult
-    from apps.accounts.models import Doctor
     from apps.settings_app.models import SystemSettings
     from apps.settings_app.crypto import decrypt_value
 
@@ -57,8 +57,8 @@ def dashboard(request):
     female = Patient.objects.filter(sex="F").count()
 
     doctor_workload = list(
-        UAResult.objects.filter(requesting_physician__isnull=False)
-        .values("requesting_physician__name")
+        UAResult.objects.exclude(physician_name="")
+        .values("physician_name")
         .annotate(total=Count("id"))
         .order_by("-total")[:8]
     )
@@ -77,7 +77,7 @@ def dashboard(request):
         "reports": {"labels": ["UA", "X-ray"], "values": [total_ua, total_xray]},
         "ages": {"labels": list(age_groups), "values": list(age_groups.values())},
         "doctors": {
-            "labels": [row["requesting_physician__name"] for row in doctor_workload],
+            "labels": [row["physician_name"] for row in doctor_workload],
             "values": [row["total"] for row in doctor_workload],
         },
     }
@@ -86,12 +86,16 @@ def dashboard(request):
     settings_obj = SystemSettings.load()
     system_status = {
         "groq_key_set": bool(decrypt_value(settings_obj.grok_api_key_encrypted)),
-        "doctors_count": Doctor.objects.filter(is_active=True).count(),
-        "pedia_doctor_set": bool(settings_obj.current_pedia_doctor_id),
-        "adult_doctor_set": bool(settings_obj.current_adult_doctor_id),
+        "pedia_doctor_set": bool(settings_obj.pedia_doctor_name),
+        "adult_doctor_set": bool(settings_obj.adult_doctor_name),
     }
 
+    gaps = skipped_ranges()
+
     context = {
+        "skipped_total": skipped_total(gaps),
+        "skipped_first": gaps[:12],
+        "skipped_more": max(len(gaps) - 12, 0),
         "total_patients": total_patients,
         "highest_patient": Patient.objects.order_by("-code").first(),
         "registered_today_count": Patient.objects.filter(date_registered=today).count(),

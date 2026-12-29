@@ -35,22 +35,13 @@ class DoctorAgeMatchingTests(TestCase):
         self.assertIsNone(Doctor.for_age(10))
 
 
-class SettingsOverrideTests(TestCase):
-    """The explicit 'current doctor' settings should win over the age-range table."""
-
-    def setUp(self):
-        self.table_pedia = Doctor.objects.create(name="Table Pedia", min_age=0, max_age=17)
-        self.override_pedia = Doctor.objects.create(name="Override Pedia", min_age=0, max_age=99)
-
-    def test_settings_override_wins_for_pedia(self):
+class DoctorNameTests(TestCase):
+    def test_name_is_chosen_by_age(self):
         settings_obj = SystemSettings.load()
-        settings_obj.current_pedia_doctor = self.override_pedia
-        settings_obj.save()
-        self.assertEqual(settings_obj.doctor_for_age(10), self.override_pedia)
-
-    def test_falls_back_to_age_range_table_when_unset(self):
-        settings_obj = SystemSettings.load()
-        self.assertEqual(settings_obj.doctor_for_age(10), self.table_pedia)
+        settings_obj.pedia_doctor_name, settings_obj.adult_doctor_name = "Dr. Pedia", "Dr. Adult"
+        self.assertEqual(settings_obj.doctor_for_age(17), "Dr. Pedia")
+        self.assertEqual(settings_obj.doctor_for_age(18), "Dr. Adult")
+        self.assertEqual(settings_obj.doctor_for_age(None), "")
 
 
 class UAResultModelTests(TestCase):

@@ -7,14 +7,16 @@ from datetime import datetime
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
-from django.db.models import CharField, Q
+from django.db.models import CharField, Max, Q
 from django.db.models.functions import Cast
 from django.http import JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
-from .models import Patient
+from .models import Patient, RecordPull
+from .skipped import skipped_ranges, skipped_total
 from apps.core.models import log_action
 from .forms import PatientForm
 from apps.accounts.decorators import admin_required
@@ -73,7 +75,8 @@ def patient_list(request):
     sort_key = request.GET.get("sort", "code_asc")
     registered_today = request.GET.get("registered_today") == "1"
 
-    patients = Patient.objects.annotate(code_str=Cast("code", output_field=CharField()))
+    patients = Patient.objects.annotate(
+        code_str=Cast("code", output_field=CharField()), last_pulled=Max("pulls__at"))
 
     range_match = RANGE_PATTERN.match(query) if query else None
     if range_match:
@@ -116,7 +119,8 @@ def patient_create(request):
                 return redirect("patients:create")
             return redirect("patients:detail", pk=patient.pk)
     else:
-        form = PatientForm()
+        code = request.GET.get("code", "")
+        form = PatientForm(initial={"code": code} if code.isdigit() else None)
     return render(request, "patients/form.html", {"form": form, "mode": "create", "more_fields": MORE_FIELDS})
 
 
@@ -133,9 +137,29 @@ def patient_update(request, pk):
     return render(request, "patients/form.html", {"form": form, "mode": "edit", "patient": patient, "more_fields": MORE_FIELDS})
 
 
+@ensure_csrf_cookie
 def patient_detail(request, pk):
     patient = get_object_or_404(Patient, pk=pk)
-    return render(request, "patients/detail.html", {"patient": patient})
+    pulls = patient.pulls.all()
+    total = pulls.count()
+    show_all = request.GET.get("pulls") == "all"
+    return render(request, "patients/detail.html", {
+        "patient": patient, "pull_total": total, "last_pull": pulls.first(),
+        "pulls": pulls if show_all else pulls[:10], "pulls_hidden": 0 if show_all else max(total - 10, 0),
+    })
+
+
+def skipped_codes(request):
+    ranges = skipped_ranges()
+    page_obj = Paginator(ranges, 50).get_page(request.GET.get("page"))
+    trashed = set(Patient.all_objects.filter(is_deleted=True).values_list("code", flat=True))
+    rows = [{"first": a, "last": b, "count": b - a + 1,
+             "trashed": sorted(c for c in trashed if a <= c <= b)} for a, b in page_obj]
+    return render(request, "patients/skipped.html", {
+        "rows": rows, "page_obj": page_obj, "total": skipped_total(ranges),
+        "active_count": Patient.objects.count(),
+        "latest": Patient.objects.order_by("-code").values_list("code", flat=True).first(),
+    })
 
 
 def patient_print(request, pk):
@@ -162,7 +186,7 @@ def patient_autocomplete(request):
 
     results = []
     for p in patients:
-        doctor = SystemSettings.load().doctor_for_age(p.age) if p.age is not None else None
+        doctor = SystemSettings.load().doctor_for_age(p.age)
         results.append({
             "id": p.pk,
             "code": p.code,
@@ -170,8 +194,7 @@ def patient_autocomplete(request):
             "sex": p.sex,
             "age": p.age,
             "birthday": p.birthday.isoformat() if p.birthday else None,
-            "doctor_id": doctor.pk if doctor else None,
-            "doctor_name": str(doctor) if doctor else None,
+            "doctor_name": doctor,
         })
     return JsonResponse({"results": results})
 
@@ -234,6 +257,9 @@ def _clipboard_text(patient):
 def copy_patient_info(request, pk):
     """Returns the clipboard payload for the Copy button."""
     patient = get_object_or_404(Patient, pk=pk)
+    user = request.user
+    RecordPull.objects.create(patient=patient, source="copy",
+                              by=(user.first_name or user.username) if user.is_authenticated else "")
     return JsonResponse({"ok": True, "clipboard_text": _clipboard_text(patient)})
 
 

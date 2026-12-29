@@ -45,6 +45,21 @@
     </a>
   </div>
 
+  <section class="panel skipped-box">
+    <div class="skipped-head">
+      <h2>Skipped Codes: {{ skipped_total }}</h2>
+      {% if skipped_total %}<a href="{% url 'patients:skipped' %}">See all</a>{% endif %}
+    </div>
+    <div class="chips">
+      {% for first, last in skipped_first %}
+        <a class="chip" href="{% url 'patients:create' %}?code={{ first }}" title="Add a patient with code {{ first }}">{{ first }}{% if last != first %} to {{ last }}{% endif %}</a>
+      {% empty %}
+        <span class="muted">No codes are skipped.</span>
+      {% endfor %}
+      {% if skipped_more %}<a class="chip" href="{% url 'patients:skipped' %}">+{{ skipped_more }} more</a>{% endif %}
+    </div>
+  </section>
+
   <div class="chart-grid">
     <section class="panel full">
       <h2>Monthly Activity (last 6 months)</h2>
@@ -101,7 +116,7 @@
         <details class="chart-table">
           <summary>View as table</summary>
           <table>
-            {% for row in doctor_workload %}<tr><td>{{ row.requesting_physician__name }}</td><td>{{ row.total }}</td></tr>{% endfor %}
+            {% for row in doctor_workload %}<tr><td>{{ row.physician_name }}</td><td>{{ row.total }}</td></tr>{% endfor %}
           </table>
         </details>
       {% else %}
@@ -115,10 +130,6 @@
         <li style="padding:6px 0; border-bottom:1px solid var(--border);">
           {% if system_status.groq_key_set %}<span class="badge badge-ok">Set</span>{% else %}<span class="badge badge-danger">Not Set</span>{% endif %}
           Groq API Key
-        </li>
-        <li style="padding:6px 0; border-bottom:1px solid var(--border);">
-          {% if system_status.doctors_count %}<span class="badge badge-ok">{{ system_status.doctors_count }}</span>{% else %}<span class="badge badge-danger">0</span>{% endif %}
-          Active Doctor{{ system_status.doctors_count|pluralize }}
         </li>
         <li style="padding:6px 0; border-bottom:1px solid var(--border);">
           {% if system_status.pedia_doctor_set %}<span class="badge badge-ok">Set</span>{% else %}<span class="badge badge-warning">Not Set</span>{% endif %}

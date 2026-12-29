@@ -5,15 +5,15 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse, Http404
 from django.shortcuts import render, redirect, get_object_or_404
+from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 
 from apps.patients.models import Patient
-from apps.accounts.models import Doctor
 from apps.accounts.decorators import admin_required
 from .models import UAResult
 from apps.core.models import log_action
-from .forms import UAResultForm, OPTIONAL_FIELDS
-from .pdf import generate_ua_pdf, build_ua_pdf, PdfGenerationError
+from .forms import UAResultForm, OPTIONAL_FIELDS, physician_names
+from .pdf import generate_ua_pdf, build_ua_pdf, ua_file_name, PdfGenerationError
 
 SORT_COLUMNS = {
     "code": ("code_asc", "code_desc"),
@@ -46,12 +46,12 @@ def _build_sort_links(request, sort_key):
 def ua_list(request):
     query = request.GET.get("q", "").strip()
     sort_key = request.GET.get("sort", "date_desc")
-    physician_id = request.GET.get("physician", "").strip()
+    physician = request.GET.get("physician", "").strip()
     date_from = request.GET.get("date_from", "").strip()
     date_to = request.GET.get("date_to", "").strip()
     linked = request.GET.get("linked", "").strip()  # "no" = unlinked only, "yes" = linked only
 
-    results = UAResult.objects.select_related("patient", "requesting_physician")
+    results = UAResult.objects.select_related("patient")
 
     if query:
         # Broadened to the UAResult's own snapshot `name` too, since unlinked
@@ -59,8 +59,8 @@ def ua_list(request):
         results = results.filter(
             Q(patient__name__icontains=query) | Q(patient__code__icontains=query) | Q(name__icontains=query)
         )
-    if physician_id:
-        results = results.filter(requesting_physician_id=physician_id)
+    if physician:
+        results = results.filter(physician_name=physician)
     if date_from:
         results = results.filter(date_received__gte=date_from)
     if date_to:
@@ -80,12 +80,12 @@ def ua_list(request):
         "page_obj": page_obj,
         "query": query,
         "sort_key": sort_key,
-        "physician_id": physician_id,
+        "physician": physician,
         "date_from": date_from,
         "date_to": date_to,
         "linked": linked,
         "unlinked_count": unlinked_count,
-        "doctors": Doctor.objects.filter(is_active=True),
+        "doctors": physician_names(),
         "sort_links": _build_sort_links(request, sort_key),
     }
 
@@ -150,7 +150,7 @@ def ua_print(request, pk):
         messages.error(request, str(exc))
         return redirect("ua:detail", pk=ua.pk)
     response = HttpResponse(content, content_type="application/pdf")
-    response["Content-Disposition"] = f'inline; filename="UA_{ua.pk}.pdf"'
+    response["Content-Disposition"] = content_disposition_header(False, f"{ua_file_name(ua)}.pdf")
     return response
 
 
@@ -165,7 +165,7 @@ def ua_download_pdf(request, pk):
     try:
         with open(filepath, "rb") as f:
             response = HttpResponse(f.read(), content_type="application/pdf")
-            response["Content-Disposition"] = f'attachment; filename="{ua.pdf_filename}"'
+            response["Content-Disposition"] = content_disposition_header(True, ua.pdf_filename)
             return response
     except OSError as exc:
         messages.error(request, f"Couldn't read the generated PDF: {exc}")

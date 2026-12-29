@@ -56,7 +56,7 @@
       const resp = await fetch(box.dataset.bulkUrl, { method: "POST", headers: { "X-CSRFToken": getCsrfToken() }, body });
       if (!resp.ok) throw new Error((await resp.json()).error);
       if (action === "generate") {
-        downloadPdf(await resp.blob());
+        downloadPdf(await resp.blob(), fileNameFrom(resp, "X-ray result.pdf"));
         showToast(`Result generated for ${ids.length} patient(s).`);
       } else {
         showToast(action === "delete" ? "Moved to Trash." : "Status updated.");
@@ -67,12 +67,12 @@
     await load(currentUrl);
   }
 
-  function downloadPdf(blob) {
+  function downloadPdf(blob, name) {
     const url = URL.createObjectURL(blob);
     window.open(url, "_blank");
     const a = document.createElement("a");
     a.href = url;
-    a.download = "overlay_template.pdf";
+    a.download = name;
     a.click();
   }
 

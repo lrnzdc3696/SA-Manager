@@ -22,6 +22,9 @@ class UAResult(TimestampMixin, SoftDeleteMixin, models.Model):
     requesting_physician = models.ForeignKey(
         Doctor, on_delete=models.SET_NULL, null=True, blank=True, related_name="ua_results"
     )
+    # What the clinic types and prints. `requesting_physician` is the old link to
+    # the retired doctor list, kept so older backups still restore.
+    physician_name = models.CharField("Requesting physician", max_length=150, blank=True)
     date_received = models.DateField()
 
     # Required result fields

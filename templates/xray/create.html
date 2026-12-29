@@ -420,7 +420,7 @@ async function saveReports(generate) {
       if (pdf.ok) {
         const url = URL.createObjectURL(await pdf.blob());
         window.open(url, "_blank");
-        const a = document.createElement("a"); a.href = url; a.download = "overlay_template.pdf"; a.click();
+        const a = document.createElement("a"); a.href = url; a.download = fileNameFrom(pdf, "X-ray result.pdf"); a.click();
       } else {
         alert("Saved, but the result could not be generated. Try again from History.");
       }

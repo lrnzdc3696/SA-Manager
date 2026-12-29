@@ -19,6 +19,12 @@ OPTIONAL_FIELDS = [
 ]
 
 
+def physician_names():
+    """Names already typed on results, offered as suggestions."""
+    return list(UAResult.objects.exclude(physician_name="").values_list("physician_name", flat=True)
+                .order_by("physician_name").distinct())
+
+
 class UAResultForm(forms.ModelForm):
     # Free-typed patient search box — NOT a model field. JS resolves this to
     # a real Patient via the autocomplete API and fills `patient` (hidden).
@@ -34,10 +40,14 @@ class UAResultForm(forms.ModelForm):
         }),
     )
 
+    @property
+    def known_physicians(self):
+        return physician_names()
+
     class Meta:
         model = UAResult
         fields = [
-            "patient", "name", "age", "sex", "requesting_physician", "date_received",
+            "patient", "name", "age", "sex", "physician_name", "date_received",
             "ph", "sugar", "protein", "specific_gravity", "pus_cells",
             "red_blood_cells", "mucous_thread", "epithelial_cells", "bacteria",
             "uric_acid_crystals", "wbc_casts", "rbc_casts", "calcium_oxalate_crystals",
@@ -46,6 +56,7 @@ class UAResultForm(forms.ModelForm):
         ]
         widgets = {
             "patient": forms.HiddenInput(),
+            "physician_name": forms.TextInput(attrs={"list": "physician-names", "autocomplete": "off"}),
             "date_received": forms.DateInput(attrs={"type": "date"}),
             "ph": forms.Select(choices=PH_CHOICES),
             "sugar": forms.Select(choices=SUGAR_PROTEIN_CHOICES),
@@ -78,8 +89,6 @@ class UAResultForm(forms.ModelForm):
             self.fields["sex"].initial = initial_patient.sex
             if initial_patient.age is not None:
                 self.fields["age"].initial = initial_patient.age
-                doctor = SystemSettings.load().doctor_for_age(initial_patient.age)
-                if doctor:
-                    self.fields["requesting_physician"].initial = doctor.pk
+                self.fields["physician_name"].initial = SystemSettings.load().doctor_for_age(initial_patient.age)
         elif self.instance and self.instance.pk and self.instance.patient:
             self.fields["patient_search"].initial = f"{self.instance.patient.code} - {self.instance.patient.name}"

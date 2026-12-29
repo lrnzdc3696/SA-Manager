@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "partials/settings_tabs.html" %}
+<form method="post" class="form-card wide">
+  {% csrf_token %}
+  <h2 style="margin-top:0;">{{ key.name }} <code>{{ key.prefix }}&hellip;</code></h2>
+  <div class="form-row">{{ form.name.label_tag }}{{ form.name }}</div>
+  <label class="check-row">{{ form.can_lookup }} {{ form.can_lookup.label }}</label>
+  <label class="check-row">{{ form.can_details }} {{ form.can_details.label }}</label>
+  <label class="check-row">{{ form.is_active }} {{ form.is_active.label }}</label>
+  <div class="form-actions"><button type="submit" class="btn-primary">Save</button>
+    <a href="{% url 'api_keys:list' %}" class="btn-clear">Cancel</a></div>
+</form>
+{% endblock %}

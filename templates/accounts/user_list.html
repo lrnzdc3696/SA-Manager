@@ -1,20 +1,23 @@
 {% extends "base.html" %}
 {% block content %}
+{% include "partials/settings_tabs.html" %}
 <div class="page-header">
-  <h1>Admin Users</h1>
-  <a href="{% url 'accounts:user_create' %}" class="btn-secondary">+ Add Admin</a>
+  <h1>Users</h1>
+  <a href="{% url 'accounts:user_create' %}" class="btn-secondary">+ Add User</a>
 </div>
-<p class="muted">Multiple admin accounts are supported. Deactivating an account blocks it from logging into Admin Mode without deleting its history.</p>
+<p class="muted">Staff accounts can use chat. Admin accounts can also manage keys, AI settings and Trash. Deactivating blocks sign-in and keeps history.</p>
 
 <table class="data-table">
-  <thead><tr><th>Username</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead>
+  <thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead>
   <tbody>
     {% for u in users %}
     <tr>
       <td>{{ u.username }}{% if u.pk == request.user.pk %} <span class="dev-tag">you</span>{% endif %}</td>
+      <td>{% if u.is_staff or u.is_superuser %}Admin{% else %}Staff{% endif %}</td>
       <td>{% if u.is_active %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge badge-danger">Deactivated</span>{% endif %}</td>
       <td>{{ u.last_login|date:"M d, Y H:i"|default:"Never" }}</td>
       <td class="row-actions">
+        <a href="{% url 'accounts:user_password' u.pk %}" class="link-btn">Set password</a>
         <form method="post" action="{% url 'accounts:user_toggle_active' u.pk %}" class="inline-form"
               onsubmit="return confirm('{% if u.is_active %}Deactivate{% else %}Reactivate{% endif %} {{ u.username }}?');">
           {% csrf_token %}
@@ -25,7 +28,7 @@
       </td>
     </tr>
     {% empty %}
-    <tr><td colspan="4" class="muted">No admin accounts yet.</td></tr>
+    <tr><td colspan="5" class="muted">No accounts yet.</td></tr>
     {% endfor %}
   </tbody>
 </table>

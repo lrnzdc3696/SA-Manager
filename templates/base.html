@@ -29,12 +29,16 @@
       <a class="topbar-link" href="{% url 'ua:list' %}">UA Results</a>
       <a class="topbar-link" href="{% url 'xray:list' %}">X-Ray Results</a>
       <a class="topbar-link" href="{% url 'settings_app:index' %}">Settings</a>
+      <a class="topbar-link" href="{% url 'chat:home' %}">Chat <span class="nav-badge" id="chat-unread" hidden></span></a>
+      {% if user.is_authenticated %}
+        <a class="topbar-link" href="{% url 'accounts:password' %}" title="Change password">{{ user.first_name|default:user.username }}</a>
+        <a class="topbar-link" href="{% url 'accounts:logout' %}">Sign out</a>
+      {% else %}
+        <a class="topbar-link" href="{% url 'accounts:login' %}">Sign in</a>
+      {% endif %}
       <select class="theme-select" id="themeSelect" aria-label="Theme" title="Theme">
-        <optgroup label="Standard">
           <option value="dark">Dark</option>
           <option value="light">Light</option>
-        </optgroup>
-        <optgroup label="Linux ricing">
           <option value="catppuccin">Catppuccin Mocha</option>
           <option value="gruvbox">Gruvbox</option>
           <option value="nord">Nord</option>
@@ -43,12 +47,18 @@
           <option value="rosepine">Rosé Pine</option>
           <option value="everforest">Everforest</option>
           <option value="solarized">Solarized Dark</option>
-        </optgroup>
       </select>
     </nav>
   </header>
 
   <main class="page">
+    {% if backup_due %}
+    <div class="backup-reminder" id="backup-reminder">
+      <span><b>Weekly backup:</b> no backup has been downloaded in the last 7 days.</span>
+      <form method="post" action="{% url 'backups:download_now' %}">{% csrf_token %}<button type="submit" class="btn-primary">Download backup</button></form>
+      <button type="button" class="btn-clear" id="backup-later">Remind me tomorrow</button>
+    </div>
+    {% endif %}
     {% for message in messages %}
       <div class="alert alert-{{ message.tags }}">{{ message }}</div>
     {% endfor %}
@@ -84,6 +94,48 @@
     function getCsrfToken() {
       return document.cookie.split("; ").find(r => r.startsWith("csrftoken="))?.split("=")[1];
     }
+
+    // Copy that also works on a plain http:// LAN address.
+    async function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+      const area = document.createElement("textarea");
+      area.value = text; area.style.position = "fixed"; area.style.opacity = "0";
+      document.body.appendChild(area); area.select();
+      try { document.execCommand("copy"); } finally { area.remove(); }
+    }
+    // The download name the server chose, or the fallback.
+    function fileNameFrom(response, fallback) {
+      const header = response.headers.get("Content-Disposition") || "";
+      const utf = header.match(/filename\*=utf-8''([^;]+)/i), plain = header.match(/filename="([^"]+)"/i);
+      return utf ? decodeURIComponent(utf[1]) : plain ? plain[1] : fallback;
+    }
+
+    // Weekly backup reminder
+    (function () {
+      const box = document.getElementById("backup-reminder");
+      if (!box) return;
+      const today = new Date().toDateString();
+      try { if (localStorage.getItem("sa_backup_later") === today) box.hidden = true; } catch (e) {}
+      document.getElementById("backup-later").addEventListener("click", () => {
+        box.hidden = true;
+        try { localStorage.setItem("sa_backup_later", today); } catch (e) {}
+      });
+      box.querySelector("form").addEventListener("submit", () => setTimeout(() => (box.hidden = true), 300));
+    })();
+
+    {% if user.is_authenticated %}
+    (function () {
+      const badge = document.getElementById("chat-unread");
+      async function poll() {
+        try {
+          const data = await (await fetch("{% url 'chat:unread' %}")).json();
+          badge.textContent = data.total; badge.hidden = !data.total;
+          document.dispatchEvent(new CustomEvent("chatunread", { detail: data }));
+        } catch (e) {}
+      }
+      poll(); setInterval(poll, 10000);
+    })();
+    {% endif %}
 
     // Theme dropdown
     (function () {
