@@ -479,7 +479,8 @@ No new migrations this round.
 **After updating:** run `python manage.py migrate` and `python manage.py collectstatic --noinput`, then restart the service.
 
 - **Accounts.** Existing logins stay admins. Anyone who can open the app can create a Staff account from the sign-in page; admins can deactivate it under Settings > Users. Staff can use chat; only admins can manage users, API keys, AI settings, the PDF folder and Trash.
-- **Chat** (`/chat/`). Needs a login. Works on the local network without internet. Files up to 25 MB are kept in `media/chat/`. Chat history, chat files and accounts are **not** part of backups.
+- **Profile** (click your picture): display name, photo and password. Photos are kept in `media/avatars/` and are not in backups.
+- **Chat** (`/chat/`). Needs a login. New messages show in the bell, a pop-up and the tab title while SA Manager is open. Works on the local network without internet. Files up to 25 MB are kept in `media/chat/`. Chat history, chat files and accounts are **not** part of backups.
 - **API keys** (Settings > API keys). Other apps call `GET /api/v1/patients/?code=1234` (or `?q=name`) with `Authorization: Bearer <key>`. A key is shown once.
 - **Reply format** used by the API (Settings > General): `{code}`, `{name}`, `{birthday}`.
 - **Report file names** (Settings > General): `{date}`, `{surnames}`, `{codes}`, `{count}`.

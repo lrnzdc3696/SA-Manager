@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header"><h1>My profile</h1></div>
+<form method="post" enctype="multipart/form-data" class="form-card">
+  {% csrf_token %}
+  <div class="profile-head">
+    <span class="avatar avatar-lg" id="avatar-preview">{% if my_avatar %}<img src="{{ my_avatar }}" alt="">{% else %}{{ my_name|slice:":1"|upper }}{% endif %}</span>
+    <div><b>{{ my_name }}</b><div class="muted">@{{ user.username }} &middot; {% if is_admin_mode %}Admin{% else %}Staff{% endif %}</div></div>
+  </div>
+  {% for field in form %}
+    {% if field.name == "remove_photo" %}
+      {% if my_avatar %}<label class="check-row">{{ field }} {{ field.label }}</label>{% endif %}
+    {% else %}
+      <div class="form-row">{{ field.label_tag }}{{ field }}
+        {% if field.errors %}<div class="field-error">{{ field.errors|join:" " }}</div>{% endif %}</div>
+    {% endif %}
+  {% endfor %}
+  <div class="form-actions"><button type="submit" class="btn-primary">Save profile</button></div>
+</form>
+
+<form method="post" class="form-card profile-password">
+  {% csrf_token %}
+  <h2>Change password</h2>
+  {% for field in password_form %}
+    <div class="form-row">{{ field.label_tag }}{{ field }}
+      {% if field.errors %}<div class="field-error">{{ field.errors|join:" " }}</div>{% endif %}</div>
+  {% endfor %}
+  <div class="form-actions"><button type="submit" class="btn-primary">Save password</button></div>
+</form>
+<script>
+document.getElementById("{{ form.photo.id_for_label }}").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const img = document.createElement("img");
+  img.alt = ""; img.src = URL.createObjectURL(file);
+  document.getElementById("avatar-preview").replaceChildren(img);
+});
+</script>
+{% endblock %}

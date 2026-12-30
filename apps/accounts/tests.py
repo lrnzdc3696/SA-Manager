@@ -102,3 +102,42 @@ class SignUpTests(TestCase):
         for name in ("ANA", "everyone"):
             self.assertEqual(self.post(name).status_code, 200)
         self.assertEqual(User.objects.count(), 2)
+
+
+class ProfileTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("maria", password="blue-kettle-42")
+        User.objects.create_user("joy", password="blue-kettle-42", first_name="Nurse Joy")
+        self.client.force_login(self.user)
+
+    def test_name_picture_and_password(self):
+        import io
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+        buffer = io.BytesIO()
+        Image.new("RGB", (600, 300), "red").save(buffer, "PNG")
+        url = reverse("accounts:profile")
+        with tempfile.TemporaryDirectory() as tmp, self.settings(MEDIA_ROOT=tmp):
+            self.client.post(url, {"display_name": "Maria C",
+                                   "photo": SimpleUploadedFile("me.png", buffer.getvalue())})
+            picture = self.client.get(reverse("accounts:avatar", args=[self.user.pk]))
+            self.assertEqual(Image.open(io.BytesIO(b"".join(picture.streaming_content))).size, (256, 256))
+            picture.close()
+            bad = self.client.post(url, {"display_name": "x", "photo": SimpleUploadedFile("a.png", b"nope")})
+            self.assertContains(bad, "Choose a PNG")
+        self.client.post(url, {"old_password": "blue-kettle-42", "new_password1": "green-kettle-43",
+                               "new_password2": "green-kettle-43"})
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, "Maria C")
+        self.assertTrue(self.user.check_password("green-kettle-43"))
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_cannot_take_another_name(self):
+        for name in ("Nurse Joy", "joy", "SA Alvarez Staff"):
+            response = self.client.post(reverse("accounts:profile"), {"display_name": name})
+            self.assertContains(response, "already using that name")
+
+    def test_signed_out_cannot_see_pictures(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("accounts:avatar", args=[self.user.pk])).status_code, 302)

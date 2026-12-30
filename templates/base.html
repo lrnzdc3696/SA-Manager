@@ -31,8 +31,24 @@
       <a class="topbar-link" href="{% url 'settings_app:index' %}">Settings</a>
       <a class="topbar-link" href="{% url 'chat:home' %}">Chat <span class="nav-badge" id="chat-unread" hidden></span></a>
       {% if user.is_authenticated %}
-        <a class="topbar-link" href="{% url 'accounts:password' %}" title="Change password">{{ user.first_name|default:user.username }}</a>
-        <a class="topbar-link" href="{% url 'accounts:logout' %}">Sign out</a>
+        <details class="menu" id="notif-menu">
+          <summary class="topbar-link round" title="Notifications" aria-label="Notifications">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 6 2 7 2 8H4c0-1 2-2 2-8M10 21h4"/></svg>
+            <span class="nav-badge" id="notif-count" hidden></span>
+          </summary>
+          <div class="menu-panel">
+            <div class="menu-title">Notifications</div>
+            <div id="notif-list"><p class="menu-empty">No new messages.</p></div>
+          </div>
+        </details>
+        <details class="menu">
+          <summary class="avatar-button" title="{{ my_name }}" aria-label="My account">{% include "partials/avatar.html" with url=my_avatar name=my_name %}</summary>
+          <div class="menu-panel">
+            <div class="menu-title">{{ my_name }} <span class="role-tag{% if is_admin_mode %} admin{% endif %}">{% if is_admin_mode %}Admin{% else %}Staff{% endif %}</span></div>
+            <a class="menu-item" href="{% url 'accounts:profile' %}">Profile and password</a>
+            <a class="menu-item" href="{% url 'accounts:logout' %}">Sign out</a>
+          </div>
+        </details>
       {% else %}
         <a class="topbar-link" href="{% url 'accounts:login' %}">Sign in</a>
       {% endif %}
@@ -73,6 +89,7 @@
     {% endif %}
     <a href="https://github.com/" target="_blank" rel="noopener">GitHub</a>
   </footer>
+  <div class="chat-popups" id="chat-popups" aria-live="polite"></div>
 
   <div id="toast-container"></div>
 
@@ -123,17 +140,72 @@
       box.querySelector("form").addEventListener("submit", () => setTimeout(() => (box.hidden = true), 300));
     })();
 
+    // Header menus close when you click elsewhere or press Escape.
+    document.addEventListener("click", e => document.querySelectorAll("details.menu[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+    document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("details.menu[open]").forEach(d => (d.open = false)); });
+
     {% if user.is_authenticated %}
+    // Chat notifications: badges, the bell list, a pop-up, a sound and the tab title.
     (function () {
-      const badge = document.getElementById("chat-unread");
+      const chatUrl = "{% url 'chat:home' %}", store = "sa_notified_{{ user.pk }}";
+      const title = document.title;
+      let audio = null, seen = null;
+      try { seen = JSON.parse(localStorage.getItem(store)); } catch (e) {}
+      document.addEventListener("pointerdown", () => {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!audio && Ctx) audio = new Ctx();
+      }, { once: true });
+      function beep() {
+        if (!audio) return;
+        const tone = audio.createOscillator(), volume = audio.createGain();
+        tone.frequency.value = 880; volume.gain.value = 0.06;
+        tone.connect(volume).connect(audio.destination);
+        tone.start(); tone.stop(audio.currentTime + 0.15);
+      }
+      function el(tag, cls, text) {
+        const node = document.createElement(tag);
+        node.className = cls;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+      function row(item, cls) {
+        const link = el("a", cls);
+        link.href = `${chatUrl}?c=${item.key}`;
+        const face = el("span", "avatar");
+        if (item.avatar) { const img = el("img", ""); img.src = item.avatar; img.alt = ""; face.appendChild(img); }
+        else face.textContent = item.title.slice(0, 1).toUpperCase();
+        const text = el("span", "notif-text");
+        text.append(el("b", "", item.title), el("span", "notif-preview", item.preview), el("span", "notif-time", item.at));
+        link.append(face, text);
+        return link;
+      }
+      function count(id, total) {
+        const badge = document.getElementById(id);
+        badge.textContent = total > 99 ? "99+" : total; badge.hidden = !total;
+      }
       async function poll() {
         try {
-          const data = await (await fetch("{% url 'chat:unread' %}")).json();
-          badge.textContent = data.total; badge.hidden = !data.total;
+          const res = await fetch("{% url 'chat:unread' %}");
+          if (!res.ok) return;
+          const data = await res.json();
+          count("chat-unread", data.total); count("notif-count", data.total);
+          document.title = data.total ? `(${data.total}) ${title}` : title;
+          const list = document.getElementById("notif-list");
+          list.replaceChildren(...data.items.map(i => row(i, "notif-row")));
+          if (!data.items.length) list.appendChild(el("p", "menu-empty", "No new messages."));
+          const fresh = data.items.filter(i => seen !== null && i.id > seen);
+          seen = Math.max(seen || 0, ...data.items.map(i => i.id));
+          try { localStorage.setItem(store, seen); } catch (e) {}
+          fresh.slice(0, 3).forEach(i => {
+            const popup = row(i, "chat-popup");
+            document.getElementById("chat-popups").appendChild(popup);
+            setTimeout(() => popup.remove(), 7000);
+          });
+          if (fresh.length) beep();
           document.dispatchEvent(new CustomEvent("chatunread", { detail: data }));
         } catch (e) {}
       }
-      poll(); setInterval(poll, 10000);
+      poll(); setInterval(poll, 5000);
     })();
     {% endif %}
 

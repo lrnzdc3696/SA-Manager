@@ -41,3 +41,12 @@ class Doctor(TimestampMixin, models.Model):
             if doctor.matches_age(age):
                 return doctor
         return None
+
+
+class Profile(models.Model):
+    """Optional extras for a login account."""
+    user = models.OneToOneField("auth.User", on_delete=models.CASCADE, related_name="profile")
+    photo = models.FileField(upload_to="avatars/", blank=True)
+
+    def __str__(self):
+        return f"Profile of {self.user}"

@@ -1,14 +1,19 @@
 from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth import login, logout, views as auth_views
-from django.contrib.auth.forms import SetPasswordForm
+from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.models import User
 from django.db.models import Q
+from django.http import FileResponse, Http404
 from django.shortcuts import redirect, render, get_object_or_404
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from .decorators import admin_required
-from .forms import SignUpForm, UserCreateForm
+from .avatars import set_photo
+from .forms import ProfileForm, SignUpForm, UserCreateForm
+from .models import Profile
 from apps.core.models import log_action
 
 
@@ -29,6 +34,46 @@ def sign_up(request):
             next_url = "chat:home"
         return redirect(next_url)
     return render(request, "accounts/signup.html", {"form": form, "next": next_url})
+
+
+@login_required
+def profile(request):
+    """Own name, picture and password."""
+    user = request.user
+    saving_password = request.method == "POST" and "old_password" in request.POST
+    saving_profile = request.method == "POST" and not saving_password
+    form = ProfileForm(user, request.POST if saving_profile else None, request.FILES if saving_profile else None)
+    password_form = PasswordChangeForm(user, request.POST if saving_password else None)
+
+    if saving_profile and form.is_valid():
+        user.first_name = form.cleaned_data["display_name"]
+        user.save(update_fields=["first_name"])
+        if form.cleaned_data["photo"] or form.cleaned_data["remove_photo"]:
+            set_photo(user, form.cleaned_data["photo"])
+        messages.success(request, "Profile saved.")
+        return redirect("accounts:profile")
+    if saving_password and password_form.is_valid():
+        password_form.save()
+        update_session_auth_hash(request, password_form.user)  # stay signed in
+        log_action(request, "update", "User", f"{user.username} changed their password")
+        messages.success(request, "Password changed.")
+        return redirect("accounts:profile")
+    return render(request, "accounts/profile.html", {"form": form, "password_form": password_form})
+
+
+@login_required
+def avatar(request, pk):
+    record = get_object_or_404(Profile, user_id=pk)
+    if not record.photo:
+        raise Http404
+    try:
+        handle = record.photo.open("rb")
+    except OSError as exc:
+        raise Http404("The picture is missing.") from exc
+    response = FileResponse(handle, content_type="image/png")
+    response["Cache-Control"] = "private, max-age=86400"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 def sign_out(request):

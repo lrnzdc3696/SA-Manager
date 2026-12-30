@@ -582,3 +582,50 @@ td.row-actions > * + * { margin-left: 8px; }
   .xray-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   .xray-panel { min-width: 0; }
 }
+
+/* --- profile, header menus, notifications ------------------------------- */
+.avatar { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; background: var(--accent); color: var(--on-accent); font: 700 0.9rem var(--sans); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-sm { width: 20px; height: 20px; font-size: 0.65rem; }
+.avatar-lg { width: 84px; height: 84px; font-size: 2rem; }
+.profile-head { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.profile-password { margin-top: 16px; }
+.profile-password h2 { margin-top: 0; }
+.menu { position: relative; }
+.menu summary { list-style: none; cursor: pointer; }
+.menu summary::-webkit-details-marker { display: none; }
+.topbar-link.round { display: inline-flex; align-items: center; gap: 4px; }
+.avatar-button { display: inline-flex; border-radius: 50%; }
+.menu-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: min(300px, 86vw); max-height: 70vh; overflow-y: auto; padding: 8px; background: var(--card-bg); color: var(--text); border: 1.5px solid var(--border); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+.menu-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; font-weight: 700; }
+.menu-item { display: block; padding: 9px 8px; border-radius: var(--radius-sm); color: var(--text); text-decoration: none; }
+.menu-item:hover, .notif-row:hover { background: var(--light-blue); }
+.menu-empty { margin: 0; padding: 8px; color: var(--muted); font-size: 0.85rem; }
+.role-tag { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); font-size: 0.7rem; }
+.role-tag.admin { border-color: var(--amber); color: var(--amber); }
+.notif-row, .chat-popup { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border-radius: var(--radius-sm); color: var(--text); text-decoration: none; }
+.notif-text { display: flex; flex-direction: column; min-width: 0; font-size: 0.85rem; }
+.notif-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notif-time { color: var(--muted); font-size: 0.72rem; }
+.chat-popups { position: fixed; left: 16px; bottom: 16px; z-index: 50; display: flex; flex-direction: column; gap: 8px; width: min(320px, calc(100vw - 32px)); }
+.chat-popup { background: var(--card-bg); border: 1.5px solid var(--accent); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+
+.chat-item { justify-content: flex-start; }
+.chat-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-avatar { background: var(--green); }
+.chat-people summary { cursor: pointer; padding: 6px 4px; color: var(--muted); font-size: 0.8rem; font-weight: 700; }
+.chat-people .chat-item { width: calc(100% - 12px); margin: 0 0 6px 12px; }
+.msg-meta { display: flex; align-items: center; gap: 6px; }
+
+.settings-tabs { align-items: stretch; gap: 14px; }
+.tab-group { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; }
+.tab-group-label { flex: 0 0 100%; display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+.tab-group.admin { padding-left: 14px; border-left: 2px solid var(--amber); }
+.tab-group.admin .tab-group-label { color: var(--amber); }
+.tab-group.admin .tab-btn { border-color: var(--amber); }
+.tab-group.admin .tab-btn.active { background: var(--amber); border-color: var(--amber); color: var(--on-accent); }
+@media (max-width: 720px) {
+  .tab-group.admin { padding: 10px 0 0; border-left: 0; border-top: 2px solid var(--amber); width: 100%; }
+  .chat-list { flex-direction: column; overflow-x: visible; max-height: 40vh; overflow-y: auto; flex: none; }
+  .menu-panel { position: fixed; left: 8px; right: 8px; top: 70px; width: auto; }
+}

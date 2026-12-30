@@ -18,10 +18,12 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import Message, ReadState
+from apps.accounts.avatars import avatar_url
 
 MAX_FILE_MB = 25
 MAX_TEXT = 4000
 PAGE = 100
+GROUP_NAME = "SA Alvarez Staff"
 INLINE_IMAGES = {"PNG": "image/png", "JPEG": "image/jpeg", "GIF": "image/gif", "WEBP": "image/webp"}
 
 
@@ -60,16 +62,19 @@ def _display(user):
 @signed_in
 @ensure_csrf_cookie
 def home(request):
-    others = User.objects.filter(is_active=True).exclude(pk=request.user.pk).order_by("username")
-    conversations = [("team", "Everyone")]
-    conversations += [(f"u{u.pk}", _display(u)) for u in others]
-    return render(request, "chat/home.html", {"conversations": conversations, "max_file_mb": MAX_FILE_MB})
+    others = (User.objects.filter(is_active=True).exclude(pk=request.user.pk)
+              .select_related("profile"))
+    people = [{"key": f"u{u.pk}", "name": _display(u), "avatar": avatar_url(u)} for u in others]
+    people.sort(key=lambda p: p["name"].lower())
+    return render(request, "chat/home.html", {
+        "group_name": GROUP_NAME, "people": people, "max_file_mb": MAX_FILE_MB})
 
 
 def _as_json(message, user):
     data = {
         "id": message.pk,
         "sender": "SA Manager" if message.is_bot else _display(message.sender),
+        "avatar": "" if message.is_bot else avatar_url(message.sender),
         "mine": message.sender_id == user.pk and not message.is_bot,
         "bot": message.is_bot,
         "body": message.body,
@@ -88,7 +93,7 @@ def messages_view(request):
     channel = _channel_for(request.user, request.GET.get("c", "team"))
     after = request.GET.get("after", "0")
     after = int(after) if after.isdigit() else 0
-    query = Message.objects.filter(channel=channel).select_related("sender")
+    query = Message.objects.filter(channel=channel).select_related("sender__profile")
     rows = list(query.filter(pk__gt=after)[:PAGE]) if after else list(query.order_by("-pk")[:PAGE])[::-1]
     if rows:
         ReadState.objects.update_or_create(
@@ -133,25 +138,36 @@ def send(request):
 @signed_in
 @require_GET
 def unread(request):
-    """Unread counts per conversation, keyed as the page knows them."""
+    """Unread counts per conversation, plus the newest message of each for notifications."""
     me = request.user.pk
     read = dict(ReadState.objects.filter(user=request.user).values_list("channel", "last_id"))
     latest = Message.objects.exclude(sender=request.user).values("channel").annotate(last=Max("pk"))
-    counts = {}
+    counts, items = {}, []
     for row in latest:
         channel = row["channel"]
-        if not _may_read(request.user, channel):
+        # "lookup:" rows are left over from the removed patient lookup.
+        if channel.startswith("lookup:") or not _may_read(request.user, channel):
             continue
         number = (Message.objects.filter(channel=channel, pk__gt=read.get(channel, 0))
                   .exclude(sender=request.user).count())
-        if number:
-            if channel == "team":
-                key = "team"
-            else:
-                _, a, b = channel.split(":")
-                key = f"u{b if int(a) == me else a}"
-            counts[key] = number
-    return JsonResponse({"total": sum(counts.values()), "counts": counts})
+        if not number:
+            continue
+        message = Message.objects.select_related("sender__profile").get(pk=row["last"])
+        sender = _display(message.sender)
+        preview = message.body or ("Sent a photo" if message.is_image else f"Sent {message.file_name}")
+        if channel == "team":
+            key, title, preview = "team", GROUP_NAME, f"{sender}: {preview}"
+        else:
+            _, a, b = channel.split(":")
+            key, title = f"u{b if int(a) == me else a}", sender
+        counts[key] = number
+        items.append({
+            "id": message.pk, "key": key, "title": title, "preview": preview[:90],
+            "at": timezone.localtime(message.created_at).strftime("%b %d, %I:%M %p"),
+            "avatar": avatar_url(message.sender),
+        })
+    items.sort(key=lambda i: -i["id"])
+    return JsonResponse({"total": sum(counts.values()), "counts": counts, "items": items})
 
 
 @signed_in

@@ -56,3 +56,13 @@ class ChatTests(TestCase):
         self.assertEqual(self.client.get(reverse("chat:messages"), {"c": "lookup"}).status_code, 404)
         self.send(self.ann, c="team", body="/find 123")
         self.assertEqual(Message.objects.count(), 1)
+
+    def test_notifications_show_the_newest_message(self):
+        self.send(self.ann, c="team", body="lunch is here")
+        self.send(self.ann, c=f"u{self.bob.pk}", body="call me")
+        self.client.force_login(self.bob)
+        items = self.client.get(reverse("chat:unread")).json()["items"]
+        self.assertEqual([(i["title"], i["preview"]) for i in items],
+                         [("ann", "call me"), ("SA Alvarez Staff", "ann: lunch is here")])
+        self.client.force_login(self.cat)
+        self.assertEqual(len(self.client.get(reverse("chat:unread")).json()["items"]), 1)

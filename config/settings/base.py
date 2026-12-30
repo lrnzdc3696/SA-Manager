@@ -61,6 +61,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.accounts.context_processors.mode_context",
+                "apps.accounts.context_processors.my_avatar",
                 "apps.backups.context_processors.backup_reminder",
             ],
         },

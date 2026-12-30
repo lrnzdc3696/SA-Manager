@@ -2,11 +2,21 @@
 {% block content %}
 <div class="chat">
   <nav class="chat-list" aria-label="Conversations">
-    {% for key, label in conversations %}
-    <button type="button" class="chat-item" data-key="{{ key }}">
-      <span>{{ label }}</span><span class="nav-badge" hidden></span>
+    <button type="button" class="chat-item group" data-key="team" data-name="{{ group_name }}">
+      <span class="avatar group-avatar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 3-5.5 6-5.5s6 2 6 5.5M16 5a3.5 3.5 0 010 6.5M18 15c2 .7 3 2.4 3 5"/></svg></span>
+      <span class="chat-name">{{ group_name }}</span><span class="nav-badge" hidden></span>
     </button>
-    {% endfor %}
+    <details class="chat-people" id="chat-people" open>
+      <summary>Members ({{ people|length }}) <span class="nav-badge" id="people-unread" hidden></span></summary>
+      {% for person in people %}
+      <button type="button" class="chat-item person" data-key="{{ person.key }}" data-name="{{ person.name }}">
+        {% include "partials/avatar.html" with url=person.avatar name=person.name %}
+        <span class="chat-name">{{ person.name }}</span><span class="nav-badge" hidden></span>
+      </button>
+      {% empty %}
+      <p class="menu-empty">No one else has an account yet.</p>
+      {% endfor %}
+    </details>
   </nav>
   <section class="chat-main">
     <h1 class="chat-title" id="chat-title"></h1>
@@ -38,7 +48,14 @@
   }
   function bubble(m) {
     const box = el("div", "msg" + (m.mine ? " mine" : "") + (m.bot ? " bot" : ""));
-    box.appendChild(el("div", "msg-meta", `${m.sender} \u00b7 ${m.at}`));
+    const meta = el("div", "msg-meta");
+    if (!m.mine) {
+      const face = el("span", "avatar avatar-sm", m.avatar ? "" : m.sender.slice(0, 1).toUpperCase());
+      if (m.avatar) { const img = el("img"); img.src = m.avatar; img.alt = ""; face.appendChild(img); }
+      meta.appendChild(face);
+    }
+    meta.appendChild(el("span", "", `${m.sender} \u00b7 ${m.at}`));
+    box.appendChild(meta);
     if (m.file) {
       const link = el("a", "msg-file");
       link.href = m.file.url; link.target = "_blank";
@@ -78,8 +95,8 @@
     items.forEach(b => b.classList.toggle("active", b.dataset.key === key));
     const item = items.find(b => b.dataset.key === key);
     item.querySelector(".nav-badge").hidden = true;
-    document.getElementById("chat-title").textContent = item.firstElementChild.textContent;
-    document.getElementById("chat-hint").textContent = key === "team" ? "Everyone with an account can read this." : "Only the two of you can read this.";
+    document.getElementById("chat-title").textContent = item.dataset.name;
+    document.getElementById("chat-hint").textContent = key === "team" ? "Group chat. Everyone with an account can read this." : "Only the two of you can read this.";
     try { sessionStorage.setItem("sa_chat", key); } catch (e) {}
     load();
   }
@@ -121,12 +138,20 @@
       showToast(err.message || "Not sent. Check the connection to the server.", "error");
     } finally { sending = false; }
   });
-  document.addEventListener("chatunread", e => items.forEach(b => {
-    const n = e.detail.counts[b.dataset.key], badge = b.querySelector(".nav-badge");
-    badge.textContent = n || ""; badge.hidden = !n || b.dataset.key === key;
-  }));
+  document.addEventListener("chatunread", e => {
+    let people = 0;
+    items.forEach(b => {
+      const n = e.detail.counts[b.dataset.key], badge = b.querySelector(".nav-badge");
+      badge.textContent = n || ""; badge.hidden = !n || b.dataset.key === key;
+      if (b.dataset.key !== "team" && b.dataset.key !== key) people += n || 0;
+    });
+    // Shown on the drop-down heading so a closed list still tells you.
+    const total = document.getElementById("people-unread");
+    total.textContent = people || ""; total.hidden = !people;
+  });
   let start = "team";
   try { start = sessionStorage.getItem("sa_chat") || start; } catch (e) {}
+  start = new URLSearchParams(location.search).get("c") || start;
   choose(items.some(b => b.dataset.key === start) ? start : "team");
   setInterval(() => { if (!document.hidden) load(); }, 3000);
 })();
