@@ -524,7 +524,7 @@ td.row-actions > * + * { margin-left: 8px; }
 .xr-edit-actions { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; }
 
 /* --- Dec 2026: chat, chips, reminders, folder chooser ------------------- */
-.tab-icon { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 40px; }
+.tab-icon { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 76px; padding: 8px 10px; }
 .nav-badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff; font-size: 0.7rem; font-weight: 700; text-align: center; }
 .nav-badge[hidden] { display: none; }
 .backup-reminder { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border: 1.5px solid var(--amber); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; font-size: 0.9rem; }
@@ -561,8 +561,6 @@ td.row-actions > * + * { margin-left: 8px; }
 .msg-meta { font-size: 0.72rem; color: var(--muted); margin-bottom: 3px; }
 .msg-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg-file img { display: block; max-width: 100%; max-height: 260px; border-radius: var(--radius-sm); }
-.copy-line { display: block; width: 100%; text-align: left; white-space: pre-wrap; background: none; border: 1px dashed var(--border); border-radius: var(--radius-sm); color: var(--text); padding: 5px 8px; margin: 3px 0; font: 0.9rem var(--mono, monospace); cursor: copy; }
-.copy-line:hover { border-color: var(--accent); }
 .chat-attached { display: flex; gap: 10px; font-size: 0.84rem; }
 .chat-attached[hidden] { display: none; }
 .chat-form { display: flex; gap: 8px; align-items: flex-end; }
@@ -577,3 +575,10 @@ td.row-actions > * + * { margin-left: 8px; }
 }
 
 .new-key, .api-card { margin-top: 16px; }
+
+.skipped-head h2 { margin-top: 0; }
+/* Add New Report: step 1 and step 2 side by side when there is room */
+@media (min-width: 980px) {
+  .xray-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .xray-panel { min-width: 0; }
+}

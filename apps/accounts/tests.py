@@ -81,3 +81,24 @@ class LastAdminProtectionTests(TestCase):
         resp = self.client.post(reverse("accounts:user_toggle_active", args=[admin.pk]))
         admin.refresh_from_db()
         self.assertTrue(admin.is_active)  # unchanged
+
+
+class SignUpTests(TestCase):
+    def post(self, username, **extra):
+        data = {"username": username, "password1": "blue-kettle-42", "password2": "blue-kettle-42"}
+        return self.client.post(reverse("accounts:signup"), {**data, **extra})
+
+    def test_anyone_can_sign_up_but_only_as_staff(self):
+        response = self.post("maria", is_staff="on", is_superuser="on", role="admin",
+                             next="https://evil.example/")
+        self.assertEqual(response["Location"], reverse("chat:home"))
+        user = User.objects.get(username="maria")
+        self.assertFalse(user.is_staff or user.is_superuser)
+        self.assertNotEqual(self.client.get(reverse("accounts:user_list")).status_code, 200)
+
+    def test_cannot_copy_someone_elses_name(self):
+        User.objects.create_user("nurse1", password="x-123456789", first_name="Nurse Joy")
+        User.objects.create_user("ana", password="x-123456789")
+        for name in ("ANA", "everyone"):
+            self.assertEqual(self.post(name).status_code, 200)
+        self.assertEqual(User.objects.count(), 2)

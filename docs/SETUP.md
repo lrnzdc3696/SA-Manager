@@ -478,10 +478,10 @@ No new migrations this round.
 
 **After updating:** run `python manage.py migrate` and `python manage.py collectstatic --noinput`, then restart the service.
 
-- **Accounts.** Existing logins stay admins. Add staff logins under Settings > Users. Staff can use chat; only admins can manage users, API keys, AI settings, the PDF folder and Trash.
+- **Accounts.** Existing logins stay admins. Anyone who can open the app can create a Staff account from the sign-in page; admins can deactivate it under Settings > Users. Staff can use chat; only admins can manage users, API keys, AI settings, the PDF folder and Trash.
 - **Chat** (`/chat/`). Needs a login. Works on the local network without internet. Files up to 25 MB are kept in `media/chat/`. Chat history, chat files and accounts are **not** part of backups.
 - **API keys** (Settings > API keys). Other apps call `GET /api/v1/patients/?code=1234` (or `?q=name`) with `Authorization: Bearer <key>`. A key is shown once.
-- **Reply format** (Settings > General): `{code}`, `{name}`, `{birthday}`.
+- **Reply format** used by the API (Settings > General): `{code}`, `{name}`, `{birthday}`.
 - **Report file names** (Settings > General): `{date}`, `{surnames}`, `{codes}`, `{count}`.
 - **PDF folder** (Settings > AI and system): the folder button browses the server computer. Blank, or a Windows path on Linux, means `~/SA-Reports`.
 - **Backup reminder:** shows when no backup has been downloaded for 7 days.

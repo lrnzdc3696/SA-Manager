@@ -6,7 +6,6 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from apps.patients.models import Patient, RecordPull
 from .models import Message
 
 MEDIA = tempfile.mkdtemp()
@@ -52,12 +51,8 @@ class ChatTests(TestCase):
         self.assertEqual(len(self.read(self.bob, f"u{self.ann.pk}")), 1)
         self.assertEqual(self.client.get(reverse("chat:unread")).json()["total"], 0)
 
-    def test_lookup_replies_with_the_patient_without_logging_a_pull(self):
-        Patient.objects.create(code=123, name="Cruz, Juan", sex="M")
-        self.send(self.ann, c="lookup", body="123")
-        rows = self.read(self.ann, "lookup")
-        self.assertTrue(rows[-1]["bot"])
-        self.assertIn("Cruz, Juan", rows[-1]["body"])
-        self.assertTrue(rows[-1]["copy_url"])
-        self.assertEqual(RecordPull.objects.count(), 0)
-        self.assertEqual(self.read(self.bob, "lookup"), [])
+    def test_there_is_no_patient_lookup_channel(self):
+        self.client.force_login(self.ann)
+        self.assertEqual(self.client.get(reverse("chat:messages"), {"c": "lookup"}).status_code, 404)
+        self.send(self.ann, c="team", body="/find 123")
+        self.assertEqual(Message.objects.count(), 1)

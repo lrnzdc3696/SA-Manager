@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="login-wrap">
+  <div class="login-card">
+    <h1>Create account</h1>
+    <p class="muted">Your username is the name others see in chat.</p>
+    <form method="post">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <label for="{{ form.username.id_for_label }}">Username</label>
+      {{ form.username }}
+      <div class="field-error">{{ form.username.errors|join:" " }}</div>
+      <label for="{{ form.password1.id_for_label }}">Password (at least 8 characters, not only numbers)</label>
+      {{ form.password1 }}
+      <div class="field-error">{{ form.password1.errors|join:" " }}</div>
+      <label for="{{ form.password2.id_for_label }}">Password again</label>
+      {{ form.password2 }}
+      <div class="field-error">{{ form.password2.errors|join:" " }}</div>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="btn-primary">Create account</button>
+    </form>
+    <a href="{% url 'accounts:login' %}" class="muted-link">I already have an account</a>
+  </div>
+</div>
+{% endblock %}

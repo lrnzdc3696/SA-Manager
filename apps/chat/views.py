@@ -17,8 +17,6 @@ from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
-from apps.patients.models import Patient
-from apps.patients.replies import patient_reply
 from .models import Message, ReadState
 
 MAX_FILE_MB = 25
@@ -42,8 +40,6 @@ def _channel_for(user, key):
     """Turns the page's conversation key into a channel this user may use."""
     if key == "team":
         return "team"
-    if key == "lookup":
-        return f"lookup:{user.pk}"
     if key.startswith("u") and key[1:].isdigit():
         other = get_object_or_404(User, pk=int(key[1:]), is_active=True)
         if other.pk != user.pk:
@@ -65,7 +61,7 @@ def _display(user):
 @ensure_csrf_cookie
 def home(request):
     others = User.objects.filter(is_active=True).exclude(pk=request.user.pk).order_by("username")
-    conversations = [("team", "Everyone"), ("lookup", "Patient lookup")]
+    conversations = [("team", "Everyone")]
     conversations += [(f"u{u.pk}", _display(u)) for u in others]
     return render(request, "chat/home.html", {"conversations": conversations, "max_file_mb": MAX_FILE_MB})
 
@@ -79,8 +75,6 @@ def _as_json(message, user):
         "body": message.body,
         "at": timezone.localtime(message.created_at).strftime("%b %d, %I:%M %p"),
         "file": None,
-        "copy_url": reverse("patients:copy_info", args=[message.patient_id])
-                    if message.patient_id and message.patient and not message.patient.is_deleted else None,
     }
     if message.file:
         data["file"] = {"url": reverse("chat:file", args=[message.pk]), "name": message.file_name,
@@ -94,31 +88,12 @@ def messages_view(request):
     channel = _channel_for(request.user, request.GET.get("c", "team"))
     after = request.GET.get("after", "0")
     after = int(after) if after.isdigit() else 0
-    query = Message.objects.filter(channel=channel).select_related("sender", "patient")
+    query = Message.objects.filter(channel=channel).select_related("sender")
     rows = list(query.filter(pk__gt=after)[:PAGE]) if after else list(query.order_by("-pk")[:PAGE])[::-1]
     if rows:
         ReadState.objects.update_or_create(
             user=request.user, channel=channel, defaults={"last_id": rows[-1].pk})
     return JsonResponse({"messages": [_as_json(m, request.user) for m in rows]})
-
-
-def _lookup(user, channel, text):
-    """Adds the automatic patient reply(ies) for a code or a name."""
-    text = text.strip()
-    if text.isascii() and text.isdigit() and len(text) <= 9:
-        found = list(Patient.objects.filter(code=int(text)))
-    elif len(text) >= 2:
-        found = list(Patient.objects.filter(name__icontains=text).order_by("name")[:6])
-    else:
-        found = []
-    for patient in found[:5]:
-        Message.objects.create(channel=channel, sender=user, is_bot=True,
-                               patient=patient, body=patient_reply(patient))
-    if not found or len(found) > 5:
-        Message.objects.create(
-            channel=channel, sender=user, is_bot=True,
-            body="More than 5 matches. Type more of the name or the code." if found
-                 else "No patient found. Type a code, or at least 2 letters of a name.")
 
 
 def _image_type(upload):
@@ -152,10 +127,6 @@ def send(request):
                           upload, save=False)
     message.save()
 
-    if channel.startswith("lookup:") and body:
-        _lookup(request.user, channel, body)
-    elif body.lower().startswith("/find "):
-        _lookup(request.user, channel, body[6:])
     return JsonResponse({"ok": True})
 
 
@@ -169,7 +140,7 @@ def unread(request):
     counts = {}
     for row in latest:
         channel = row["channel"]
-        if channel.startswith("lookup:") or not _may_read(request.user, channel):
+        if not _may_read(request.user, channel):
             continue
         number = (Message.objects.filter(channel=channel, pk__gt=read.get(channel, 0))
                   .exclude(sender=request.user).count())

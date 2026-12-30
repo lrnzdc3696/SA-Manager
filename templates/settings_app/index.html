@@ -69,7 +69,7 @@
   </div>
 
   <h2>Patient Reply Format</h2>
-  <p class="muted">Sent back by the chat lookup and the API. Placeholders: {% templatetag openbrace %}code{% templatetag closebrace %} {% templatetag openbrace %}name{% templatetag closebrace %} {% templatetag openbrace %}birthday{% templatetag closebrace %}.</p>
+  <p class="muted">Sent back by the API. Placeholders: {% templatetag openbrace %}code{% templatetag closebrace %} {% templatetag openbrace %}name{% templatetag closebrace %} {% templatetag openbrace %}birthday{% templatetag closebrace %}.</p>
   <div class="form-row">
     <label for="{{ form.reply_template.id_for_label }}">{{ form.reply_template.label }}</label>{{ form.reply_template }}
     {% if form.reply_template.errors %}<div class="field-error">{{ form.reply_template.errors|striptags }}</div>{% endif %}

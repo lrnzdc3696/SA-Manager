@@ -1,13 +1,14 @@
 from django.contrib import messages
-from django.contrib.auth import logout, views as auth_views
+from django.contrib.auth import login, logout, views as auth_views
 from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.models import User
 from django.db.models import Q
 from django.shortcuts import redirect, render, get_object_or_404
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from .decorators import admin_required
-from .forms import UserCreateForm
+from .forms import SignUpForm, UserCreateForm
 from apps.core.models import log_action
 
 
@@ -15,6 +16,19 @@ class SignInView(auth_views.LoginView):
     """Staff accounts get chat; admin accounts also get Admin Mode."""
     template_name = "accounts/login.html"
     redirect_authenticated_user = False
+
+
+def sign_up(request):
+    form = SignUpForm(request.POST or None)
+    next_url = request.POST.get("next") or request.GET.get("next", "")
+    if request.method == "POST" and form.is_valid():
+        user = form.save()
+        login(request, user)
+        log_action(request, "create", "User", f"Staff account '{user.username}' signed up")
+        if not url_has_allowed_host_and_scheme(next_url, {request.get_host()}, request.is_secure()):
+            next_url = "chat:home"
+        return redirect(next_url)
+    return render(request, "accounts/signup.html", {"form": form, "next": next_url})
 
 
 def sign_out(request):

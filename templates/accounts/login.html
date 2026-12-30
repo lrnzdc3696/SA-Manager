@@ -3,7 +3,7 @@
 <div class="login-wrap">
   <div class="login-card">
     <h1>SA Manager</h1>
-    <p class="muted">Sign in with your staff or admin account</p>
+    <p class="muted">Sign in to use chat</p>
     <form method="post">
       {% csrf_token %}
       {{ form.non_field_errors }}
@@ -14,6 +14,7 @@
       <input type="hidden" name="next" value="{{ next }}">
       <button type="submit" class="btn-primary">Sign in</button>
     </form>
+    <p class="muted">No account? <a href="{% url 'accounts:signup' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Create one</a></p>
     <a href="{% url 'core:dashboard' %}" class="muted-link">Continue without signing in</a>
   </div>
 </div>

@@ -3,7 +3,7 @@ from django.db import models
 
 
 class Message(models.Model):
-    # "team", "dm:<id>:<id>" (lower id first) or "lookup:<id>" (private patient search)
+    # "team" or "dm:<id>:<id>" (lower id first)
     channel = models.CharField(max_length=40, db_index=True)
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     body = models.TextField(blank=True)
@@ -11,7 +11,7 @@ class Message(models.Model):
     file_name = models.CharField(max_length=255, blank=True)
     file_size = models.PositiveIntegerField(default=0)
     is_image = models.BooleanField(default=False)
-    # An automatic patient reply; `patient` is set so copying it is recorded.
+    # Unused since patient lookup left the chat; kept for older messages.
     is_bot = models.BooleanField(default=False)
     patient = models.ForeignKey("patients.Patient", null=True, blank=True,
                                 on_delete=models.SET_NULL, related_name="+")

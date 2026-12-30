@@ -18,7 +18,7 @@
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11l-9 9a5 5 0 01-7-7l9-9a3.5 3.5 0 015 5l-9 9a2 2 0 01-3-3l8-8"/></svg>
         <input type="file" id="chat-file" hidden>
       </label>
-      <textarea id="chat-text" rows="1" maxlength="4000" placeholder="Write a message. Type /find before a code or name to look up a patient."></textarea>
+      <textarea id="chat-text" rows="1" maxlength="4000" placeholder="Write a message"></textarea>
       <button type="submit" class="btn-primary">Send</button>
     </form>
   </section>
@@ -36,12 +36,6 @@
     if (content !== undefined) node.textContent = content;
     return node;
   }
-  async function copyValue(value, url) {
-    await copyText(value);
-    // Copying a patient reply counts as pulling the record out.
-    if (url) await fetch(url, { method: "POST", headers: { "X-CSRFToken": getCsrfToken() } });
-    showToast("Copied.");
-  }
   function bubble(m) {
     const box = el("div", "msg" + (m.mine ? " mine" : "") + (m.bot ? " bot" : ""));
     box.appendChild(el("div", "msg-meta", `${m.sender} \u00b7 ${m.at}`));
@@ -57,20 +51,7 @@
       }
       box.appendChild(link);
     }
-    if (m.bot && m.copy_url) {
-      // Each line can be copied on its own, or the whole reply at once.
-      m.body.split("\n").filter(Boolean).forEach(line => {
-        const row = el("button", "copy-line", line);
-        row.type = "button"; row.title = "Copy this line";
-        row.onclick = () => copyValue(line, m.copy_url);
-        box.appendChild(row);
-      });
-      const all = el("button", "link-btn", "Copy all");
-      all.type = "button"; all.onclick = () => copyValue(m.body, m.copy_url);
-      box.appendChild(all);
-    } else if (m.body) {
-      box.appendChild(el("div", "msg-body", m.body));
-    }
+    if (m.body) box.appendChild(el("div", "msg-body", m.body));
     return box;
   }
   async function load() {
@@ -98,9 +79,7 @@
     const item = items.find(b => b.dataset.key === key);
     item.querySelector(".nav-badge").hidden = true;
     document.getElementById("chat-title").textContent = item.firstElementChild.textContent;
-    document.getElementById("chat-hint").textContent = key === "lookup"
-      ? "Only you see this. Send a code or a name to get the patient's details."
-      : key === "team" ? "Everyone with an account can read this." : "Only the two of you can read this.";
+    document.getElementById("chat-hint").textContent = key === "team" ? "Everyone with an account can read this." : "Only the two of you can read this.";
     try { sessionStorage.setItem("sa_chat", key); } catch (e) {}
     load();
   }
